@@ -1,0 +1,60 @@
+{
+  "name": "dsh-agents-quickload",
+  "version": "0.1.3",
+  "description": "Adds a right-side session panel section for saving Markdown AGENTS presets and loading them into the current conversation with one click.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/flygalle/dsh-agents-quickload.git"
+  },
+  "homepage": "https://github.com/flygalle/dsh-agents-quickload#readme",
+  "bugs": {
+    "url": "https://github.com/flygalle/dsh-agents-quickload/issues"
+  },
+  "icon": "icon.svg",
+  "type": "module",
+  "main": "index.js",
+  "engines": {
+    "dsh": ">=0.3.0-rc.4"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-api-remotes",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  },
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "plugin",
+    "agents",
+    "agents-md",
+    "markdown",
+    "prompt",
+    "session-panel"
+  ]
+}
