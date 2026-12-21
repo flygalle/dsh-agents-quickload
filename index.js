@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-export const inject = ['commands']
+export const inject = ['commands', 'sessionProjections']
 
 const MAX_ITEMS = 80
 const MAX_NAME_CHARS = 80
@@ -118,6 +118,129 @@ function presetNameOf(message) {
   return null
 }
 
+const PROJECTION_KEY = 'agentsQuickload'
+const PROJECTION_QUEUES = ['next-turn', 'next-step']
+
+function emptyProjectionState() {
+  return {
+    queues: { 'next-turn': [], 'next-step': [] },
+    visible: [],
+    names: [],
+  }
+}
+
+function projectionStateParse(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Invalid agentsQuickload projection state.')
+  }
+  if (!value.queues || typeof value.queues !== 'object' || Array.isArray(value.queues)) {
+    throw new Error('Invalid agentsQuickload projection state: queues.')
+  }
+  for (const target of PROJECTION_QUEUES) {
+    const queue = value.queues[target]
+    if (!Array.isArray(queue) || queue.some((name) => name !== null && typeof name !== 'string')) {
+      throw new Error(`Invalid agentsQuickload projection state: queue ${target}.`)
+    }
+  }
+  if (!Array.isArray(value.visible)) {
+    throw new Error('Invalid agentsQuickload projection state: visible.')
+  }
+  for (const entry of value.visible) {
+    if (!entry || typeof entry !== 'object' || !Number.isSafeInteger(entry.seq) || typeof entry.name !== 'string') {
+      throw new Error('Invalid agentsQuickload projection state: visible entry.')
+    }
+  }
+  if (!Array.isArray(value.names) || value.names.some((name) => typeof name !== 'string')) {
+    throw new Error('Invalid agentsQuickload projection state: names.')
+  }
+  return value
+}
+
+function projectionViewParse(value) {
+  if (!Array.isArray(value) || value.some((name) => typeof name !== 'string')) {
+    throw new Error('Invalid agentsQuickload projection view.')
+  }
+  return value
+}
+
+function deriveLoadedNames(queues, visible) {
+  const set = new Set()
+  for (const target of PROJECTION_QUEUES) {
+    for (const name of queues[target]) if (name) set.add(name)
+  }
+  for (const entry of visible) if (entry.name) set.add(entry.name)
+  return Array.from(set).sort()
+}
+
+function withProjectionNames(state) {
+  const names = deriveLoadedNames(state.queues, state.visible)
+  const prev = state.names
+  const same = Array.isArray(prev) && prev.length === names.length && prev.every((name, i) => name === names[i])
+  return { ...state, names: same ? prev : names }
+}
+
+function applyProjection(state, event) {
+  if (!event || typeof event !== 'object') return state
+  if (event.type === 'agent/inbox/spliced') {
+    const data = event.data
+    if (!data || (data.target !== 'next-turn' && data.target !== 'next-step')) return state
+    const queue = state.queues[data.target]
+    const start = data.start
+    const removedCount = data.removedCount ?? 0
+    if (
+      !Number.isSafeInteger(start) ||
+      start < 0 ||
+      start > queue.length ||
+      !Number.isSafeInteger(removedCount) ||
+      removedCount < 0 ||
+      start + removedCount > queue.length
+    ) {
+      return state
+    }
+    const inserted = Array.isArray(data.inserted) ? data.inserted.map((message) => presetNameOf(message)) : []
+    if (inserted.length === 0 && removedCount === 0) return state
+    const nextQueue = queue.slice()
+    nextQueue.splice(start, removedCount, ...inserted)
+    return withProjectionNames({
+      ...state,
+      queues: { ...state.queues, [data.target]: nextQueue },
+    })
+  }
+  const surfaceOp = event.surfaceOp
+  if (surfaceOp === 'append') {
+    if (event.type !== 'user/message') return state
+    const name = presetNameOf(event.data)
+    if (!name) return state
+    return withProjectionNames({ ...state, visible: [...state.visible, { seq: event.seq, name }] })
+  }
+  if (surfaceOp && typeof surfaceOp === 'object' && surfaceOp.op === 'replace') {
+    const startSeq = surfaceOp.startSeq
+    const endSeq = surfaceOp.endSeq
+    if (!Number.isSafeInteger(startSeq) || !Number.isSafeInteger(endSeq) || startSeq > endSeq) return state
+    const visible = state.visible.filter((entry) => entry.seq < startSeq || entry.seq > endSeq)
+    const name = event.type === 'user/message' ? presetNameOf(event.data) : null
+    if (visible.length === state.visible.length && !name) return state
+    return withProjectionNames({
+      ...state,
+      visible: name ? [...visible, { seq: event.seq, name }] : visible,
+    })
+  }
+  return state
+}
+
+const agentsQuickloadProjection = {
+  key: PROJECTION_KEY,
+  stateSchema: { parse: projectionStateParse },
+  stateVersion: 1,
+  init: () => emptyProjectionState(),
+  apply: applyProjection,
+  wire: {
+    viewSchema: { parse: projectionViewParse },
+    view: (state) => state.names,
+    summary: false,
+  },
+}
+
 function supportsBatchAppend(session) {
   try {
     if (typeof session.append !== 'function') return false
@@ -232,7 +355,8 @@ async function unloadCommand(ctx, { agent, rawInput }) {
   return { kind: 'success', text: `Unloaded ${removed} AGENTS preset(s) from this conversation.` }
 }
 
-export function apply(ctx) {
+export async function apply(ctx) {
+  await ctx.sessionProjections.register(agentsQuickloadProjection)
   ctx.effect(
     () =>
       ctx.commands.register({

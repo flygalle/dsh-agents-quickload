@@ -1,6 +1,6 @@
 {
   "name": "dsh-agents-quickload",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Adds a right-side session panel section for saving Markdown AGENTS presets and loading them into the current conversation with one click.",
   "license": "MIT",
   "repository": {

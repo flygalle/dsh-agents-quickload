@@ -6,12 +6,11 @@ window.__ModuleLoader__.load({
     const NS = 'dsh-agents-quickload'
 
     const LIBRARY_KEY = 'dsh-agents-quickload.v1'
-    const LOADS_KEY = 'dsh-agents-quickload.sessions.v1'
+    const PROJECTION_KEY = 'agentsQuickload'
     const MAX_PRESETS = 80
     const MAX_NAME = 80
     const MAX_PRESET_CHARS = 200000
     const MAX_LOAD_CHARS = 400000
-    const MAX_TRACKED_SESSIONS = 30
 
     const STRINGS = {
       en: {
@@ -115,7 +114,7 @@ window.__ModuleLoader__.load({
     function readLibrary() {
       try {
         const raw = localStorage.getItem(LIBRARY_KEY)
-        if (!raw) return { items: [], selected: {} }
+        if (!raw) return []
         const data = JSON.parse(raw)
         const items = []
         if (data && Array.isArray(data.items)) {
@@ -129,91 +128,19 @@ window.__ModuleLoader__.load({
             })
           }
         }
-        const selected = {}
-        if (data && Array.isArray(data.selected)) {
-          const ids = new Set(items.map((i) => i.id))
-          for (const id of data.selected) if (typeof id === 'string' && ids.has(id)) selected[id] = true
-        }
-        return { items, selected }
+        return items
       } catch {
-        return { items: [], selected: {} }
+        return []
       }
     }
 
-    function writeLibrary(items, selected) {
+    function writeLibrary(items) {
       try {
-        localStorage.setItem(
-          LIBRARY_KEY,
-          JSON.stringify({ version: 1, items, selected: Object.keys(selected) }),
-        )
+        localStorage.setItem(LIBRARY_KEY, JSON.stringify({ version: 1, items }))
         return true
       } catch {
         return false
       }
-    }
-
-    function readLoads() {
-      try {
-        const data = JSON.parse(localStorage.getItem(LOADS_KEY) || '{}')
-        return data && typeof data === 'object' && !Array.isArray(data) ? data : {}
-      } catch {
-        return {}
-      }
-    }
-
-    function writeLoads(map) {
-      try {
-        localStorage.setItem(LOADS_KEY, JSON.stringify(map))
-      } catch {
-        /* ignore quota errors */
-      }
-    }
-
-    function normalizeLoadedEntry(entry) {
-      if (!entry || typeof entry !== 'object') return { items: [], at: 0 }
-      const names = Array.isArray(entry.names) ? entry.names.filter((n) => typeof n === 'string' && n) : []
-      const ids = Array.isArray(entry.ids) ? entry.ids : []
-      const items = []
-      for (let i = 0; i < names.length; i += 1) {
-        const id = typeof ids[i] === 'string' && ids[i] ? ids[i] : null
-        items.push({ id, name: names[i] })
-      }
-      return { items, at: typeof entry.at === 'number' ? entry.at : 0 }
-    }
-
-    function serializeLoadedEntry(entry) {
-      const items = entry && Array.isArray(entry.items) ? entry.items : []
-      return {
-        names: items.map((i) => i.name),
-        ids: items.map((i) => i.id || ''),
-        at: entry && typeof entry.at === 'number' ? entry.at : Date.now(),
-      }
-    }
-
-    function upgradeLoadedIds(loadedItems, items) {
-      return loadedItems.map((l) => {
-        if (l.id) return l
-        const item = items.find((i) => i.name === l.name)
-        return item ? { id: item.id, name: l.name } : l
-      })
-    }
-
-    function loadedEntryForItem(loadedItems, item) {
-      for (const l of loadedItems) {
-        if (l.id && item.id && l.id === item.id) return l
-        if (!l.id && l.name === item.name) return l
-      }
-      return null
-    }
-
-    function mergeLoaded(prevItems, chosen) {
-      const merged = [...prevItems]
-      for (const c of chosen) {
-        if (!merged.some((l) => (l.id && l.id === c.id) || (!l.id && l.name === c.name))) {
-          merged.push({ id: c.id, name: c.name })
-        }
-      }
-      return merged
     }
 
     async function readFileText(file) {
@@ -253,6 +180,11 @@ window.__ModuleLoader__.load({
     function QuickLoadPanel(props) {
       const sessionId = props.sessionId
       const t = props.t
+      const useProjection = typeof props.useProjection === 'function' ? props.useProjection : null
+      const loadedView = useProjection ? useProjection(PROJECTION_KEY) : null
+      const loadedNames = Array.isArray(loadedView) ? loadedView : []
+      const loadedKey = loadedNames.join('\u0000')
+      const loadedNameSet = new Set(loadedNames)
       const [items, setItems] = React.useState([])
       const [selected, setSelected] = React.useState({})
       const [hydrated, setHydrated] = React.useState(false)
@@ -261,14 +193,11 @@ window.__ModuleLoader__.load({
       const [confirmId, setConfirmId] = React.useState(null)
       const [busy, setBusy] = React.useState(false)
       const [status, setStatus] = React.useState(null)
-      const [lastLoaded, setLastLoaded] = React.useState(null)
       const fileRef = React.useRef(null)
       const cancelRef = React.useRef(false)
 
       React.useEffect(() => {
-        const stored = readLibrary()
-        setItems(stored.items)
-        setSelected(stored.selected)
+        setItems(readLibrary())
         setHydrated(true)
       }, [])
 
@@ -276,17 +205,19 @@ window.__ModuleLoader__.load({
         setEditing(null)
         setConfirmId(null)
         setStatus(null)
-        if (!sessionId) {
-          setLastLoaded(null)
-          return
-        }
-        const map = readLoads()
-        const entry = map[sessionId]
-        setLastLoaded(entry ? normalizeLoadedEntry(entry) : null)
       }, [sessionId])
 
-      const persist = (nextItems, nextSelected) => {
-        if (!writeLibrary(nextItems, nextSelected)) {
+      React.useEffect(() => {
+        if (!hydrated) return
+        const next = {}
+        for (const item of items) {
+          if (loadedNameSet.has(item.name)) next[item.id] = true
+        }
+        setSelected(next)
+      }, [sessionId, hydrated, loadedKey])
+
+      const persist = (nextItems) => {
+        if (!writeLibrary(nextItems)) {
           setStatus({ kind: 'error', text: t('status.saveFailed') })
         }
       }
@@ -326,7 +257,7 @@ window.__ModuleLoader__.load({
           for (const a of added) nextSelected[a.id] = true
           setItems(nextItems)
           setSelected(nextSelected)
-          persist(nextItems, nextSelected)
+          persist(nextItems)
           setStatus(problems.length > 0 ? { kind: 'error', text: problems.join('; ') } : null)
         } else if (problems.length > 0) {
           setStatus({ kind: 'error', text: problems.join('; ') })
@@ -338,7 +269,6 @@ window.__ModuleLoader__.load({
         if (nextSelected[id]) delete nextSelected[id]
         else nextSelected[id] = true
         setSelected(nextSelected)
-        persist(items, nextSelected)
       }
 
       const startRename = (item) => {
@@ -362,7 +292,11 @@ window.__ModuleLoader__.load({
         const nextItems = items.map((i) => (i.id === id ? { ...i, name } : i))
         setEditing(null)
         setItems(nextItems)
-        persist(nextItems, selected)
+        const nextSelected = { ...selected }
+        delete nextSelected[id]
+        if (loadedNameSet.has(name)) nextSelected[id] = true
+        setSelected(nextSelected)
+        persist(nextItems)
       }
 
       const removePreset = (id) => {
@@ -373,11 +307,8 @@ window.__ModuleLoader__.load({
         delete nextSelected[id]
         setItems(nextItems)
         setSelected(nextSelected)
-        persist(nextItems, nextSelected)
+        persist(nextItems)
       }
-
-      const currentLoaded = () =>
-        upgradeLoadedIds(lastLoaded && Array.isArray(lastLoaded.items) ? lastLoaded.items : [], items)
 
       const loadSelected = async () => {
         if (busy) return
@@ -390,8 +321,7 @@ window.__ModuleLoader__.load({
           setStatus({ kind: 'error', text: t('status.selectFirst') })
           return
         }
-        const loadedNow = currentLoaded()
-        const targets = chosen.filter((i) => !loadedEntryForItem(loadedNow, i))
+        const targets = chosen.filter((i) => !loadedNameSet.has(i.name))
         if (targets.length === 0) return
         let total = 0
         for (const c of targets) total += c.content.length
@@ -413,17 +343,6 @@ window.__ModuleLoader__.load({
           if (res.value === undefined || res.value === null) throw new Error(t('status.commandMissing'))
           const result = res.value.result
           if (!result || result.kind !== 'success') throw new Error((result && result.text) || t('status.failed'))
-          const map = readLoads()
-          const prev = upgradeLoadedIds(normalizeLoadedEntry(map[sessionId]).items, items)
-          const merged = mergeLoaded(prev, targets)
-          map[sessionId] = serializeLoadedEntry({ items: merged, at: Date.now() })
-          const keys = Object.keys(map)
-          if (keys.length > MAX_TRACKED_SESSIONS) {
-            keys.sort((a, b) => ((map[a] && map[a].at) || 0) - ((map[b] && map[b].at) || 0))
-            for (const k of keys.slice(0, keys.length - MAX_TRACKED_SESSIONS)) delete map[k]
-          }
-          writeLoads(map)
-          setLastLoaded(normalizeLoadedEntry(map[sessionId]))
           setStatus(null)
         } catch (err) {
           setStatus({
@@ -446,11 +365,9 @@ window.__ModuleLoader__.load({
           setStatus({ kind: 'error', text: t('status.selectFirst') })
           return
         }
-        const loadedNow = currentLoaded()
         const names = []
         for (const item of chosen) {
-          const entry = loadedEntryForItem(loadedNow, item)
-          if (entry && !names.includes(entry.name)) names.push(entry.name)
+          if (loadedNameSet.has(item.name) && !names.includes(item.name)) names.push(item.name)
         }
         if (names.length === 0) return
         setBusy(true)
@@ -465,18 +382,6 @@ window.__ModuleLoader__.load({
           if (res.value === undefined || res.value === null) throw new Error(t('status.unloadCommandMissing'))
           const result = res.value.result
           if (!result || result.kind !== 'success') throw new Error((result && result.text) || t('status.unloadFailed'))
-          const map = readLoads()
-          const prev = normalizeLoadedEntry(map[sessionId]).items
-          const remaining = prev.filter((l) => !names.includes(l.name))
-          if (remaining.length === 0) {
-            delete map[sessionId]
-            writeLoads(map)
-            setLastLoaded(null)
-          } else {
-            map[sessionId] = serializeLoadedEntry({ items: remaining, at: Date.now() })
-            writeLoads(map)
-            setLastLoaded(normalizeLoadedEntry(map[sessionId]))
-          }
           setStatus(null)
         } catch (err) {
           setStatus({
@@ -489,10 +394,9 @@ window.__ModuleLoader__.load({
       }
 
       if (!hydrated) return h('div', { className: 'aq-root' })
-      const loadedItems = currentLoaded()
       const selectedItems = items.filter((i) => selected[i.id])
-      const loadTargets = selectedItems.filter((i) => !loadedEntryForItem(loadedItems, i))
-      const unloadTargets = selectedItems.filter((i) => loadedEntryForItem(loadedItems, i))
+      const loadTargets = selectedItems.filter((i) => !loadedNameSet.has(i.name))
+      const unloadTargets = selectedItems.filter((i) => loadedNameSet.has(i.name))
       const children = [
         h('style', { key: 'css' }, CSS),
         h(
@@ -678,9 +582,9 @@ window.__ModuleLoader__.load({
           {
             key: 'loaded',
             className: 'aq-loaded',
-            'data-loaded-count': String(loadedItems.length),
+            'data-loaded-count': String(loadedNames.length),
           },
-          t('loaded.count').replace('{n}', String(loadedItems.length)),
+          t('loaded.count').replace('{n}', String(loadedNames.length)),
         ),
       )
       return h('div', { className: 'aq-root' }, children)
