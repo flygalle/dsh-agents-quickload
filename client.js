@@ -31,6 +31,8 @@ window.__ModuleLoader__.load({
         'row.menu': 'Actions for {name}',
         'health.label': 'Silent check',
         'health.ok': 'Silent check passed · ready to load',
+        'health.enabled': 'Enabled in this conversation · silent check passed',
+        'health.disabled': 'Not enabled · silent check passed',
         'health.issue': 'Silent check found {n} issue(s) · view / update content for details',
         'health.heading': 'Silent check found {n} issue(s)',
         'health.note': 'The content is saved for review. Loading is blocked until these issues are fixed.',
@@ -115,6 +117,8 @@ window.__ModuleLoader__.load({
         'row.menu': '{name} 的操作',
         'health.label': '静默体检',
         'health.ok': '静默体检通过 · 可载入',
+        'health.enabled': '已启用 · 静默体检通过',
+        'health.disabled': '未启用 · 静默体检通过',
         'health.issue': '静默体检发现 {n} 项问题 · 点击“查看 / 更新正文”核对',
         'health.heading': '静默体检发现 {n} 项问题',
         'health.note': '内容已保存供核对；修复前不会载入。',
@@ -217,8 +221,9 @@ window.__ModuleLoader__.load({
 .aq-name{flex:1;min-width:0;padding:0;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xs-13);overflow-wrap:anywhere;cursor:text}
 .aq-rename{flex:1;min-width:0;height:28px;padding:0 7px;border:1px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-xs);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xs-13);outline:none}
 .aq-health{flex:none;width:8px;height:8px;border-radius:50%}
-.aq-health[data-health="ok"]{background:var(--dsw-alias-state-success-primary)}
-.aq-health[data-health="issue"]{background:var(--dsw-alias-state-error-primary)}
+.aq-health[data-state="enabled"]{background:var(--dsw-alias-state-success-primary)}
+.aq-health[data-state="disabled"]{background:var(--dsw-alias-label-tertiary)}
+.aq-health[data-state="issue"]{background:var(--dsw-alias-state-error-primary)}
 .aq-more{flex:none;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:none;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}
 .aq-more:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 .aq-menu{display:flex;flex-direction:column;gap:2px;margin:2px 4px 6px 22px;padding:4px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-2);box-shadow:0 6px 16px rgba(0,0,0,.24)}
@@ -861,6 +866,9 @@ window.__ModuleLoader__.load({
         const rows = []
         for (const item of items) {
           const health = item.health && item.health.status === 'ok' ? 'ok' : 'issue'
+          const isEnabled = loadedIds.has(item.id) || loadedLegacyNames.has(item.name)
+          const dotState = health === 'issue' ? 'issue' : isEnabled ? 'enabled' : 'disabled'
+          const dotTitle = dotState === 'issue' ? healthTitle(item) : t(isEnabled ? 'health.enabled' : 'health.disabled')
           const isEditing = editing === item.id
           const isMenuOpen = menuId === item.id
           const isConfirming = confirmDeleteId === item.id
@@ -934,9 +942,10 @@ window.__ModuleLoader__.load({
               key: 'health',
               className: 'aq-health',
               'data-health': health,
+              'data-state': dotState,
               role: 'img',
-              'aria-label': t('health.label') + ': ' + healthTitle(item),
-              title: healthTitle(item),
+              'aria-label': dotTitle,
+              title: dotTitle,
             }),
           )
           rowChildren.push(
@@ -1042,6 +1051,7 @@ window.__ModuleLoader__.load({
                 className: 'aq-entry',
                 'data-preset-id': item.id,
                 'data-health': health,
+                'data-state': dotState,
               },
               entryChildren,
             ),
