@@ -64,6 +64,21 @@ assert.equal(dictionary.strings.zh['hint.scope'], undefined, 'the removed UI hin
 assert.equal(dictionary.strings.en['hint.scope'], undefined, 'the removed UI hint should not linger in the en dictionary')
 assert.equal(dictionary.strings.zh['health.enabled'], '已启用 · 静默体检通过')
 assert.equal(dictionary.strings.zh['health.disabled'], '未启用 · 静默体检通过')
+for (const removedKey of ['btn.save', 'editor.title', 'editor.backup', 'editor.readGreen', 'status.updating', 'status.updated', 'status.updatedIssues', 'status.updatedNoBackup']) {
+  assert.equal(dictionary.strings.zh[removedKey], undefined, `removed editor key should not linger in zh: ${removedKey}`)
+  assert.equal(dictionary.strings.en[removedKey], undefined, `removed editor key should not linger in en: ${removedKey}`)
+}
+for (const readerKey of ['status.openingReader', 'status.readerOpened', 'status.readerSynced', 'status.readerSyncedIssues', 'status.syncEmpty', 'status.syncTooLarge', 'status.syncPresetMissing', 'reader.noReaderTitle', 'reader.noReaderMessage']) {
+  assert.ok(dictionary.strings.zh[readerKey], `zh reader copy should exist: ${readerKey}`)
+  assert.ok(dictionary.strings.en[readerKey], `en reader copy should exist: ${readerKey}`)
+}
+assert.ok(!source.includes('aq-editor'), 'the old inline editor styles and markup should be removed')
+assert.ok(!source.includes('aq-textarea'), 'the old inline textarea class should be removed')
+assert.ok(!source.includes("h('textarea'"), 'the panel should not render an inline text editor')
+assert.ok(source.includes("callLibrary(sessionId, 'open-content'"), 'viewing content should call the host reader action')
+assert.ok(source.includes("callLibrary(sessionId, 'sync'"), 'returning to the panel should sync the externally saved file')
+assert.ok(source.includes("className: 'aq-dialog-backdrop'"), 'the no-reader notice should be a dismissible modal dialog')
+assert.ok(source.includes("role: 'alertdialog'"), 'the no-reader notice should expose alertdialog semantics')
 assert.ok(
   source.includes('[data-session-panel-section="agents-quickload"] > div:first-child{display:none}'),
   'the host-generated duplicate section heading should be hidden',
@@ -119,6 +134,7 @@ const heading = find(panelTree, (node) => node.props.className === 'aq-title')
 assert.ok(heading, 'the card should keep its own section heading')
 assert.deepEqual(heading.children, ['section.label'], 'the card heading should contain only the section label')
 assert.equal(find(panelTree, (node) => node.props.className === 'aq-hint'), null, 'the panel should not render the removed hint')
+assert.equal(find(panelTree, (node) => node.type === 'textarea'), null, 'the panel should not render an inline textarea')
 
 const healthy = { status: 'ok', issues: [] }
 const broken = { status: 'issue', issues: [{ code: 'unclosed-fence', line: 4 }] }
@@ -165,4 +181,24 @@ const brokenDot = rowDot('broken-id').dot
 assert.equal(brokenDot.props['data-state'], 'issue', 'a broken preset should be red even when not enabled')
 assert.match(brokenDot.props.title, /^health\.label: /, 'a red dot should explain the check problem')
 assert.equal(rowDot('broken-enabled-id').dot.props['data-state'], 'issue', 'a broken preset should stay red even when still enabled')
+
+// A host without an associated Markdown reader opens a dismissible dialog.
+stateOverrides[11] = { fileName: 'alpha.md' }
+const dialogTree = renderPanel()
+const dialog = find(dialogTree, (node) => node.props.role === 'alertdialog')
+assert.ok(dialog, 'no-reader state should render an alertdialog')
+assert.equal(dialog.props['aria-modal'], 'true')
+assert.equal(dialog.props['aria-labelledby'], 'aq-reader-title')
+assert.equal(dialog.props['aria-describedby'], 'aq-reader-desc')
+assert.equal(find(dialog, (node) => node.props.id === 'aq-reader-title').children[0], 'reader.noReaderTitle')
+const dialogBody = find(dialog, (node) => node.props.id === 'aq-reader-desc')
+assert.ok(dialogBody.children.includes('reader.noReaderMessage'))
+assert.ok(find(dialog, (node) => node.props.className === 'aq-dialog-file'), 'the dialog should name the backup file')
+const closeButton = find(dialog, (node) => node.type === 'button' && node.children.includes('btn.close'))
+assert.ok(closeButton, 'the no-reader dialog should have a close button')
+assert.equal(typeof closeButton.props.onClick, 'function')
+const dialogBackdrop = find(dialogTree, (node) => node.props.className === 'aq-dialog-backdrop')
+assert.equal(typeof dialogBackdrop.props.onKeyDown, 'function', 'Escape handling should be attached to the dialog backdrop')
+assert.equal(typeof dialogBackdrop.props.onClick, 'function', 'clicking the backdrop should dismiss the dialog')
+assert.equal(find(dialogTree, (node) => node.type === 'textarea'), null)
 console.log('client tests passed:', dictionary.ns, 'slot', registeredSlot.options.id)

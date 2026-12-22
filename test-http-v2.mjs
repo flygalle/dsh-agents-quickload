@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { mkdtemp, mkdir, rm, readdir } from 'node:fs/promises'
+import { mkdtemp, mkdir, rm, readdir, writeFile, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { createLibraryApiHandler } from './index.js'
@@ -101,6 +101,51 @@ try {
   r = await post({ sessionId: 'sess-1', action: 'open-folder', id: alpha.id })
   assert.equal(r.status, 200)
   assert.match(r.data.relativePath, /^\.dsh-agents-quickload[\\/]/)
+  const alphaDirectory = path.join(workspace, r.data.relativePath)
+  const alphaBackup = path.join(alphaDirectory, 'alpha.md')
+  r = await post({ sessionId: 'sess-1', action: 'open-content', id: alpha.id })
+  assert.equal(r.status, 200)
+  assert.equal(r.data.openedPath, alphaBackup)
+  assert.equal(r.data.relativePath, path.join(r.data.relativePath.split(path.sep)[0], alpha.id, 'alpha.md'))
+  assert.equal(r.data.backupFile, 'alpha.md')
+  assert.equal(r.data.changed, false)
+
+  const readerText = '# Alpha\n\nEdited in the local reader.\n'
+  await writeFile(alphaBackup, readerText, 'utf8')
+  r = await post({ sessionId: 'sess-1', action: 'sync', id: alpha.id })
+  assert.equal(r.status, 200)
+  assert.equal(r.data.changed, true)
+  assert.equal(r.data.presets.find((item) => item.id === alpha.id).content, readerText)
+  assert.equal(r.data.presets.find((item) => item.id === alpha.id).health.status, 'ok')
+  r = await post({ sessionId: 'sess-1', action: 'sync', id: alpha.id })
+  assert.equal(r.status, 200)
+  assert.equal(r.data.changed, false)
+
+  await writeFile(alphaBackup, '   \n', 'utf8')
+  r = await post({ sessionId: 'sess-1', action: 'sync', id: alpha.id })
+  assert.equal(r.status, 400)
+  assert.equal(r.data.code, 'backup-empty')
+  assert.match(r.data.error, /empty/i)
+  assert.equal((await store.get(alpha.id)).content, readerText)
+  await writeFile(alphaBackup, 'x'.repeat(200001), 'utf8')
+  r = await post({ sessionId: 'sess-1', action: 'sync', id: alpha.id })
+  assert.equal(r.status, 400)
+  assert.equal(r.data.code, 'backup-too-large')
+  assert.equal((await store.get(alpha.id)).content, readerText)
+
+  await writeFile(alphaBackup, '# Alpha from disk\n```js\nunfinished\n', 'utf8')
+  r = await post({ sessionId: 'sess-1', action: 'sync', id: alpha.id })
+  assert.equal(r.status, 200)
+  assert.equal(r.data.changed, true)
+  assert.equal(r.data.presets.find((item) => item.id === alpha.id).health.status, 'issue')
+  assert.equal(await readFile(alphaBackup, 'utf8'), '# Alpha from disk\n```js\nunfinished\n')
+
+  process.env.DSH_AGENTS_QUICKLOAD_NO_READER = '1'
+  r = await post({ sessionId: 'sess-1', action: 'open-content', id: alpha.id })
+  assert.equal(r.status, 400)
+  assert.equal(r.data.code, 'no-reader')
+  delete process.env.DSH_AGENTS_QUICKLOAD_NO_READER
+
   r = await post({ sessionId: 'sess-1', action: 'remove', id: bad.id })
   assert.equal(r.status, 200)
   assert.equal(r.data.removedId, bad.id)
@@ -115,7 +160,7 @@ try {
   assert.equal(r.status, 413)
   assert.equal(r.data.ok, false)
   assert.equal((await store.list()).length, 1)
-  console.log('http v2 tests passed: method/type/body limits, session errors, list/add/rename/update/open-folder/remove, backups, persistence')
+  console.log('http v2 tests passed: method/type/body limits, session errors, list/add/rename/update/open-folder/open-content/sync/remove, backups, persistence')
 } finally {
   await new Promise((resolve) => server.close(resolve))
   await rm(root, { recursive: true, force: true })

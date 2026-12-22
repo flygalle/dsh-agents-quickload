@@ -52,7 +52,7 @@ try {
   }
   const lib = async (request) => {
     const response = await library.handler({ agent, rawInput: JSON.stringify(request) })
-    if (response.kind !== 'success') return { kind: response.kind, text: response.text }
+    if (response.kind !== 'success') return { kind: response.kind, text: response.text, ...(response.code ? { code: response.code } : {}) }
     assert.match(response.text, /^AQV2:/)
     return JSON.parse(response.text.slice(5))
   }
@@ -279,6 +279,69 @@ try {
   assert.equal(opened.openedPath, path.join(backupRoot, rules.id))
   assert.equal(opened.relativePath, path.join('.dsh-agents-quickload', rules.id))
   assert.equal(opened.backupFile, 'My Rules.md')
+  assert.equal(opened.changed, false)
+
+  // ---- local-reader handoff and automatic sync of externally saved content ----
+  await assert.rejects(
+    mod.openWithDefaultApp(rulesBackup, { env: { DSH_AGENTS_QUICKLOAD_NO_READER: '1' } }),
+    (error) => error.libraryCode === 'no-reader',
+  )
+  await mod.openWithDefaultApp(rulesBackup, { env: { DSH_AGENTS_QUICKLOAD_NO_OPEN: '1' } })
+  const openedContent = await lib({ action: 'open-content', id: rules.id })
+  assert.equal(openedContent.openedPath, rulesBackup)
+  assert.equal(openedContent.relativePath, path.join('.dsh-agents-quickload', rules.id, 'My Rules.md'))
+  assert.equal(openedContent.backupFile, 'My Rules.md')
+  assert.equal(openedContent.changed, false)
+
+  const unchangedSync = await lib({ action: 'sync', id: rules.id })
+  assert.equal(unchangedSync.changed, false)
+  assert.equal(unchangedSync.presets.find((item) => item.id === rules.id).content, '# Rules v2\nAlways test twice.')
+  const externalText = '# Rules from the local reader\nAlways verify the saved changes.\n'
+  await fs.writeFile(rulesBackup, externalText, 'utf8')
+  const syncedFromReader = await lib({ action: 'sync', id: rules.id })
+  assert.equal(syncedFromReader.changed, true)
+  assert.deepEqual(syncedFromReader.warnings, [])
+  const syncedRule = syncedFromReader.presets.find((item) => item.id === rules.id)
+  assert.equal(syncedRule.content, externalText)
+  assert.equal(syncedRule.health.status, 'ok')
+  const syncedAgain = await lib({ action: 'sync', id: rules.id })
+  assert.equal(syncedAgain.changed, false)
+  assert.equal(syncedAgain.presets.find((item) => item.id === rules.id).revision, syncedRule.revision)
+
+  // Empty and oversized saves never replace the canonical library content.
+  for (const [label, text, expectedCode] of [
+    ['empty', '  \n', 'backup-empty'],
+    ['oversized', 'x'.repeat(200001), 'backup-too-large'],
+  ]) {
+    await fs.writeFile(rulesBackup, text, 'utf8')
+    const rejected = await lib({ action: 'sync', id: rules.id })
+    assert.equal(rejected.kind, 'error', `${label} backup must be rejected`)
+    assert.equal(rejected.code, expectedCode)
+    assert.equal((await lib({ action: 'list' })).presets.find((item) => item.id === rules.id).content, externalText)
+  }
+
+  // A broken external edit is synced and turns the indicator red, blocking load.
+  await fs.writeFile(rulesBackup, '# Locally edited\n```js\nconst unfinished = true\n', 'utf8')
+  const issueSync = await lib({ action: 'sync', id: rules.id })
+  assert.equal(issueSync.changed, true)
+  assert.equal(issueSync.presets.find((item) => item.id === rules.id).health.status, 'issue')
+  assert.equal((await loadResult({ ids: [rules.id] })).kind, 'error')
+
+  // open-folder adopts a newer external save before handing over the directory.
+  const folderText = '# Saved before opening the folder\nContent adopted first.\n'
+  await fs.writeFile(rulesBackup, folderText, 'utf8')
+  const reopened = await lib({ action: 'open-folder', id: rules.id })
+  assert.equal(reopened.changed, true)
+  assert.equal(await fs.readFile(rulesBackup, 'utf8'), folderText)
+  assert.equal((await lib({ action: 'list' })).presets.find((item) => item.id === rules.id).health.status, 'ok')
+
+  // With a reader override removed, a host without a .md association reports no-reader.
+  process.env.DSH_AGENTS_QUICKLOAD_NO_READER = '1'
+  const noReader = await lib({ action: 'open-content', id: rules.id })
+  assert.equal(noReader.kind, 'error')
+  assert.equal(noReader.code, 'no-reader')
+  assert.equal((await lib({ action: 'list' })).presets.find((item) => item.id === rules.id).content, folderText)
+  delete process.env.DSH_AGENTS_QUICKLOAD_NO_READER
 
   // ---- no workspace: library still saves, with a non-blocking warning ----
   currentWorkspace = null
@@ -291,6 +354,8 @@ try {
   assert.equal(offlineUpdate.preset.content, 'Offline rule v2')
   assert.deepEqual(offlineUpdate.warnings, ['backup-skipped'])
   assert.equal((await lib({ action: 'open-folder', id: offlineItem.id })).kind, 'error')
+  assert.equal((await lib({ action: 'open-content', id: offlineItem.id })).kind, 'error')
+  assert.equal((await lib({ action: 'sync', id: offlineItem.id })).kind, 'error')
 
   currentWorkspace = path.join(root, 'workspace')
   const laterOpened = await lib({ action: 'open-folder', id: offlineItem.id })
@@ -327,10 +392,13 @@ try {
   assert.equal(await fs.readFile(brokenBackup, 'utf8'), saved.preset.content)
   assert.equal((await lib({ action: 'remove', id: broken.id })).kind, 'error')
   assert.equal((await lib({ action: 'update', id: broken.id, content: 'Nope' })).kind, 'error')
+  const missingSync = await lib({ action: 'sync', id: broken.id })
+  assert.equal(missingSync.kind, 'error')
+  assert.equal(missingSync.code, 'preset-missing')
   assert.equal((await lib({ action: 'unknown-action' })).kind, 'error')
   assert.equal((await lib({ action: 'update', id: rules.id, content: '   ' })).kind, 'error')
 
-  console.log('host v2 tests passed: legacy load, checks, backups, rollback, migration, ID unload, projection v2')
+  console.log('host v2 tests passed: legacy load, checks, backups, rollback, migration, ID unload, projection v2, local-reader sync')
 } finally {
   await fs.rm(root, { recursive: true, force: true })
 }

@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "AGENTS quick-load",
-    "description": "Manage reusable AGENTS presets in the right-side session panel. Add Markdown files to a persistent user library with workspace backups, run silent checks, edit content, rename presets, and estimate context use before loading them into the current conversation. Loads into the current conversation only; backups of same-named files stay in the workspace."
+    "description": "Manage reusable AGENTS presets in the right-side session panel. Add Markdown files to a persistent user library with workspace backups, run silent checks, edit content in your computer's default reader with automatic sync, rename presets, and estimate context use before loading them into the current conversation. Loads into the current conversation only; backups of same-named files stay in the workspace."
   }
 }

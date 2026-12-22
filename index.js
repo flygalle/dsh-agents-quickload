@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import {
   PresetStore,
@@ -7,6 +8,7 @@ import {
   MAX_NAME_CHARS,
   MAX_PRESET_CHARS,
   MAX_TOTAL_CHARS,
+  backupLocation,
   ensureBackup,
 } from './store.js'
 
@@ -18,6 +20,16 @@ const MAX_LIBRARY_BODY_BYTES = 16 * 1024 * 1024
 
 function fail(text) {
   return { kind: 'error', text }
+}
+
+function failure(code, text) {
+  return { kind: 'error', text, code }
+}
+
+function codedError(code, message) {
+  const error = new Error(message)
+  error.libraryCode = code
+  return error
 }
 
 function escapeXmlAttr(value) {
@@ -584,6 +596,102 @@ function launchFolder(directory) {
   })
 }
 
+/**
+ * Open a Markdown backup with the operating system's default associated app.
+ * On Windows Start-Process uses ShellExecute and reports an error when no
+ * application is associated with .md; macOS `open` and Linux `xdg-open`
+ * report the same condition through a non-zero exit status.
+ * Test-only env values: NO_OPEN=1 simulates success, NO_READER=1 simulates
+ * a host without an associated reader.
+ */
+export function openWithDefaultApp(file, options = {}) {
+  const env = options.env || process.env
+  const platform = options.platform || process.platform
+  const spawnImpl = options.spawnImpl || spawn
+  if (env.DSH_AGENTS_QUICKLOAD_NO_READER === '1') {
+    return Promise.reject(codedError('no-reader', 'No application is associated with Markdown files.'))
+  }
+  if (env.DSH_AGENTS_QUICKLOAD_NO_OPEN === '1') return Promise.resolve()
+  let command
+  let args
+  let childEnv = env
+  let childOptions = {}
+  if (platform === 'win32') {
+    const systemRoot = env.SystemRoot || env.SYSTEMROOT || 'C:\\Windows'
+    command = path.join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+    args = [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      'try { Start-Process -FilePath $env:DSH_AGENTS_QUICKLOAD_OPEN_TARGET -ErrorAction Stop } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }',
+    ]
+    childEnv = { ...env, DSH_AGENTS_QUICKLOAD_OPEN_TARGET: file }
+    childOptions = { windowsHide: true }
+  } else if (platform === 'darwin') {
+    command = 'open'
+    args = [file]
+  } else {
+    command = 'xdg-open'
+    args = [file]
+  }
+  return new Promise((resolve, reject) => {
+    let settled = false
+    let stderr = ''
+    const rejectNoReader = (detail) => {
+      if (settled) return
+      settled = true
+      reject(codedError('no-reader', detail || 'No application is associated with Markdown files.'))
+    }
+    let child
+    try {
+      child = spawnImpl(command, args, { ...childOptions, env: childEnv, stdio: ['ignore', 'ignore', 'pipe'] })
+    } catch (error) {
+      rejectNoReader(error instanceof Error ? error.message : String(error))
+      return
+    }
+    if (child.stderr && typeof child.stderr.on === 'function') {
+      child.stderr.on('data', (chunk) => {
+        if (stderr.length < 4096) stderr += String(chunk)
+      })
+    }
+    child.once('error', (error) => rejectNoReader(error instanceof Error ? error.message : String(error)))
+    child.once('close', (code) => {
+      if (settled) return
+      if (code === 0) {
+        settled = true
+        resolve()
+      } else {
+        rejectNoReader(stderr.trim() || `The default reader exited with code ${code}.`)
+      }
+    })
+  })
+}
+
+/**
+ * Adopt text saved by an external editor in the workspace backup. Empty or
+ * oversized files never replace the last valid library content.
+ */
+async function syncBackup(store, workspace, id) {
+  const item = await store.get(id)
+  if (!item) throw codedError('preset-missing', 'Preset not found. It may have been removed elsewhere.')
+  const location = backupLocation(workspace, item)
+  let text
+  let missing = false
+  try {
+    text = await fs.readFile(location.file, 'utf8')
+  } catch (error) {
+    if (error && error.code === 'ENOENT') missing = true
+    else throw error
+  }
+  if (missing || text === item.content) return { item, location, changed: false, missing }
+  if (!text.trim()) throw codedError('backup-empty', 'The saved backup is empty. The preset library was not changed.')
+  if (text.length > MAX_PRESET_CHARS) {
+    throw codedError('backup-too-large', 'The saved backup exceeds the preset size limit. The preset library was not changed.')
+  }
+  const updated = await store.update(id, text)
+  return { item: updated.item, previous: updated.previous, location, changed: true, missing: false }
+}
+
 async function libraryCommand(ctx, store, { agent, rawInput }) {
   const text = typeof rawInput === 'string' ? rawInput.trim() : ''
   let request
@@ -680,19 +788,47 @@ async function libraryCommand(ctx, store, { agent, rawInput }) {
       if (typeof request.id !== 'string' || !request.id) return fail('Preset id is required.')
       const workspace = workspaceOf(ctx, agent)
       if (!workspace) return fail('Workspace directory is unavailable.')
-      const item = await store.get(request.id)
-      if (!item) return fail('Preset not found. It may have been removed elsewhere.')
-      const location = await ensureBackup(workspace, item)
+      const synced = await syncBackup(store, workspace, request.id)
+      const location = synced.missing ? await ensureBackup(workspace, synced.item) : synced.location
       await launchFolder(location.dir)
       return await libraryReply(ctx, agent, store, {
         openedPath: location.dir,
         relativePath: location.relativeDir,
         backupFile: path.basename(location.file),
+        changed: synced.changed,
+      })
+    }
+
+    if (action === 'open-content') {
+      if (typeof request.id !== 'string' || !request.id) return fail('Preset id is required.')
+      const workspace = workspaceOf(ctx, agent)
+      if (!workspace) return fail('Workspace directory is unavailable.')
+      const synced = await syncBackup(store, workspace, request.id)
+      const location = synced.missing ? await ensureBackup(workspace, synced.item) : synced.location
+      await openWithDefaultApp(location.file)
+      return await libraryReply(ctx, agent, store, {
+        openedPath: location.file,
+        relativePath: location.relativeFile,
+        backupFile: path.basename(location.file),
+        changed: synced.changed,
+      })
+    }
+
+    if (action === 'sync') {
+      if (typeof request.id !== 'string' || !request.id) return fail('Preset id is required.')
+      const workspace = workspaceOf(ctx, agent)
+      if (!workspace) return fail('Workspace directory is unavailable.')
+      const synced = await syncBackup(store, workspace, request.id)
+      return await libraryReply(ctx, agent, store, {
+        changed: synced.changed,
+        preset: synced.item,
+        warnings: synced.missing ? ['backup-missing'] : [],
       })
     }
 
     return fail(`Unknown library action: ${action}`)
   } catch (error) {
+    if (error && typeof error.libraryCode === 'string') return failure(error.libraryCode, error.message)
     return fail(error instanceof Error ? error.message : String(error))
   }
 }
@@ -836,7 +972,11 @@ export function createLibraryApiHandler(ctx, store, { maxBodyBytes = MAX_LIBRARY
       const { sessionId: _sessionId, ...payload } = request
       const result = await libraryCommand(ctx, store, { agent: resolved.agent, rawInput: JSON.stringify(payload) })
       if (!result || result.kind !== 'success') {
-        sendJson(res, 400, { ok: false, error: result && typeof result.text === 'string' ? result.text : 'Preset library action failed.' })
+        sendJson(res, 400, {
+          ok: false,
+          error: result && typeof result.text === 'string' ? result.text : 'Preset library action failed.',
+          ...(result && typeof result.code === 'string' ? { code: result.code } : {}),
+        })
         return
       }
       if (typeof result.text !== 'string' || !result.text.startsWith(REPLY_PREFIX)) {

@@ -20,7 +20,6 @@ window.__ModuleLoader__.load({
         'btn.add': 'Add md',
         'btn.load': 'Load',
         'btn.unload': 'Unload',
-        'btn.save': 'Save content',
         'btn.close': 'Close',
         'btn.cancel': 'Cancel',
         'btn.confirmDelete': 'Remove preset',
@@ -54,9 +53,6 @@ window.__ModuleLoader__.load({
         'menu.estimateUnavailable': 'Not available',
         'menu.folder': 'View backup folder',
         'menu.delete': 'Delete preset',
-        'editor.title': 'View / update content',
-        'editor.backup': 'Backup file: {name}',
-        'editor.readGreen': 'Silent check passed · safe to load',
         'confirm.delete': 'Remove from the preset list only? The .md backup in this workspace is kept.',
         'confirm.keep': 'The .md backup in this workspace is kept.',
         'status.selectFirst': 'Select at least one preset first.',
@@ -64,9 +60,15 @@ window.__ModuleLoader__.load({
         'status.loading': 'Adding presets to this conversation…',
         'status.unloading': 'Unloading presets from this conversation…',
         'status.adding': 'Saving presets and checking the Markdown…',
-        'status.updating': 'Updating the preset and its backup…',
         'status.removing': 'Removing the preset…',
         'status.openingFolder': 'Preparing the backup folder…',
+        'status.openingReader': 'Opening the backup file in the local reader…',
+        'status.readerOpened': 'Opened in the local reader. Save your changes there; return here to sync them automatically.',
+        'status.readerSynced': 'Content synced from the local reader. Silent check passed.',
+        'status.readerSyncedIssues': 'Content synced from the local reader, but the silent check found issues. Fix them before loading.',
+        'status.syncEmpty': 'The saved file is empty, so the preset library was not changed. Complete the content in the local reader and save again.',
+        'status.syncTooLarge': 'The saved file exceeds the 200000-character limit, so the preset library was not changed.',
+        'status.syncPresetMissing': 'This preset was removed, so its content can no longer be synced.',
         'status.renaming': 'Renaming the preset…',
         'status.unloadFailed': 'Failed to unload presets',
         'status.unloadCommandMissing': 'Command not found on the host (/agents-quickload-unload). Restart DeepSeek Harness after installing.',
@@ -81,9 +83,6 @@ window.__ModuleLoader__.load({
         'status.emptyName': 'Name cannot be empty; keeping the old name.',
         'status.addedChecked': 'Added {n} preset(s). Check each silent-check dot before loading.',
         'status.addedNoBackup': 'Saved {n} preset(s) to the library, but this conversation has no workspace directory. Workspace backups were skipped.',
-        'status.updated': 'Preset updated. The silent check passed.',
-        'status.updatedIssues': 'Saved, but the silent check found issues. Fix them before loading.',
-        'status.updatedNoBackup': 'Preset updated and the silent check passed, but this conversation has no workspace directory. The backup was not refreshed.',
         'status.renamed': 'Preset renamed.',
         'status.removed': 'Removed from presets. The workspace .md backup is kept.',
         'status.folderOpened': 'Backup folder opened: {path}',
@@ -93,6 +92,8 @@ window.__ModuleLoader__.load({
         'status.libraryNetwork': 'Could not reach the host preset library service.',
         'status.libraryUnsupportedResponse': 'The host returned an unsupported library response. Restart DeepSeek Harness so the client and host versions match.',
         'status.legacyLoadedRename': 'This preset was loaded by an older plugin version. Unload it first, then rename it.',
+        'reader.noReaderTitle': 'No local reader found',
+        'reader.noReaderMessage': 'Windows has no default app for Markdown files. Install a local reader or editor and associate .md files with it, or use “View backup folder” to open the file manually.',
         'problem.empty': 'Empty file',
         'problem.too-large': 'File exceeds the 200000-character limit',
         'problem.too-many': 'Preset limit reached (80)',
@@ -106,7 +107,6 @@ window.__ModuleLoader__.load({
         'btn.add': '添加 md',
         'btn.load': '载入',
         'btn.unload': '卸载所选',
-        'btn.save': '保存正文',
         'btn.close': '关闭',
         'btn.cancel': '取消',
         'btn.confirmDelete': '移除预设',
@@ -140,9 +140,6 @@ window.__ModuleLoader__.load({
         'menu.estimateUnavailable': '暂不可用',
         'menu.folder': '查看备份文件夹',
         'menu.delete': '删除预设',
-        'editor.title': '查看 / 更新正文',
-        'editor.backup': '备份文件：{name}',
-        'editor.readGreen': '静默体检通过 · 可安全载入',
         'confirm.delete': '仅从预设列表移除？当前工作区中的同名 .md 备份会保留。',
         'confirm.keep': '当前工作区中的 .md 备份会保留。',
         'status.selectFirst': '请先选择至少一个预设。',
@@ -150,9 +147,15 @@ window.__ModuleLoader__.load({
         'status.loading': '正在将预设加入当前对话…',
         'status.unloading': '正在从当前对话卸载预设…',
         'status.adding': '正在保存预设并体检 Markdown…',
-        'status.updating': '正在更新预设与备份…',
         'status.removing': '正在移除预设…',
         'status.openingFolder': '正在准备备份文件夹…',
+        'status.openingReader': '正在用本机阅读器打开备份文件…',
+        'status.readerOpened': '已在本机阅读器打开。请在那里保存修改，回到这里后会自动同步。',
+        'status.readerSynced': '正文已从本机阅读器同步，静默体检通过。',
+        'status.readerSyncedIssues': '正文已从本机阅读器同步，但静默体检发现异常；修复前不会载入。',
+        'status.syncEmpty': '保存后的正文为空，预设库没有更新。请在本机阅读器中补全并保存。',
+        'status.syncTooLarge': '保存后的正文超过 200000 字符上限，预设库没有更新。',
+        'status.syncPresetMissing': '该预设已被移除，无法继续同步正文。',
         'status.renaming': '正在重命名预设…',
         'status.unloadFailed': '卸载预设失败',
         'status.unloadCommandMissing': '宿主缺少卸载命令（/agents-quickload-unload）。请重启 DeepSeek Harness 或重装插件。',
@@ -167,9 +170,6 @@ window.__ModuleLoader__.load({
         'status.emptyName': '名称不能为空，保留原名称。',
         'status.addedChecked': '已添加 {n} 个预设，请查看右侧体检圆点后再载入。',
         'status.addedNoBackup': '已将 {n} 个预设保存到预设库；当前对话没有工作区目录，未写入工作区备份。',
-        'status.updated': '正文已更新，静默体检通过。',
-        'status.updatedIssues': '正文已保存，但静默体检发现异常；修复前不会载入。',
-        'status.updatedNoBackup': '正文已更新，静默体检通过；当前对话没有工作区目录，备份未同步刷新。',
         'status.renamed': '预设已重命名。',
         'status.removed': '已从预设列表移除，工作区中的 .md 备份仍保留。',
         'status.folderOpened': '已打开备份文件夹：{path}',
@@ -179,6 +179,8 @@ window.__ModuleLoader__.load({
         'status.libraryNetwork': '无法连接宿主预设库服务。',
         'status.libraryUnsupportedResponse': '宿主返回了不兼容的预设库结果，请重启 DeepSeek Harness，确保客户端与宿主版本一致。',
         'status.legacyLoadedRename': '该预设由旧版插件载入，请先卸载再重命名。',
+        'reader.noReaderTitle': '未找到本机阅读器',
+        'reader.noReaderMessage': '系统没有关联 Markdown 文件的默认应用。请安装本机阅读器或编辑器，并把 .md 文件关联给它；也可以先点“查看备份文件夹”手动打开。',
         'problem.empty': '文件内容为空',
         'problem.too-large': '文件超过 200000 字符上限',
         'problem.too-many': '预设数量已达上限（80）',
@@ -236,24 +238,17 @@ window.__ModuleLoader__.load({
 .aq-menu-warning{color:var(--dsw-alias-state-error-primary)}
 .aq-confirm{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 4px 6px 22px;padding:9px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12)}
 .aq-confirm-text{flex-basis:100%;overflow-wrap:anywhere}
-.aq-editor{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-2)}
-.aq-editor-head{display:flex;flex-direction:column;gap:2px;min-width:0}
-.aq-editor-title{color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-strong-12);overflow-wrap:anywhere}
-.aq-editor-file{color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12);overflow-wrap:anywhere}
-.aq-textarea{display:block;width:100%;min-height:150px;resize:vertical;padding:8px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-xs);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);outline:none}
-.aq-textarea:disabled{opacity:.6}
-.aq-editor-health{font:var(--dsw-font-xxs-12)}
-.aq-editor-health[data-health="ok"]{color:var(--dsw-alias-state-success-primary)}
-.aq-editor-health[data-health="issue"]{color:var(--dsw-alias-state-error-primary)}
-.aq-issues{color:var(--dsw-alias-state-error-primary);font:var(--dsw-font-xxs-12);overflow-wrap:anywhere}
-.aq-issues ul{margin:0;padding-left:18px}
-.aq-muted{color:var(--dsw-alias-label-tertiary)}
-.aq-editor-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .aq-status{color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12);overflow-wrap:anywhere}
 .aq-status[data-kind="error"]{color:var(--dsw-alias-state-error-primary)}
 .aq-status[data-kind="success"]{color:var(--dsw-alias-state-success-primary)}
 .aq-status[data-kind="info"]{color:var(--dsw-alias-label-secondary)}
-.aq-btn:focus-visible,.aq-mini:focus-visible,.aq-more:focus-visible,.aq-menu-item:focus-visible,.aq-rename:focus-visible,.aq-textarea:focus-visible,.aq-check:focus-visible{outline:2px solid var(--dsw-focus-ring-color,var(--dsw-alias-button-info-fill));outline-offset:2px}
+.aq-dialog-backdrop{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.52)}
+.aq-dialog{display:flex;flex-direction:column;gap:12px;width:min(420px,100%);max-width:100%;padding:18px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);box-shadow:0 18px 48px rgba(0,0,0,.42);font:var(--dsw-font-xs-13);text-align:left}
+.aq-dialog-title{color:var(--dsw-alias-label-primary);font:var(--dsw-font-xs-strong-13);overflow-wrap:anywhere}
+.aq-dialog-body{color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12);line-height:20px;overflow-wrap:anywhere}
+.aq-dialog-file{color:var(--dsw-alias-label-tertiary);font:var(--dsw-font-xxs-12);overflow-wrap:anywhere;word-break:break-word}
+.aq-dialog-actions{display:flex;justify-content:flex-end;gap:6px}
+.aq-btn:focus-visible,.aq-mini:focus-visible,.aq-more:focus-visible,.aq-menu-item:focus-visible,.aq-rename:focus-visible,.aq-check:focus-visible{outline:2px solid var(--dsw-focus-ring-color,var(--dsw-alias-button-info-fill));outline-offset:2px}
 `
 
     function readLegacyLibrary() {
@@ -356,7 +351,9 @@ window.__ModuleLoader__.load({
       if (!data || typeof data !== 'object') throw libraryError('bad-response')
       if (!response.ok || data.ok !== true) {
         if ((response.status === 404 || response.status === 405) && typeof data.error !== 'string') throw libraryError('missing')
-        throw new Error(typeof data.error === 'string' && data.error ? data.error : 'Preset library request failed (HTTP ' + response.status + ').')
+        const error = new Error(typeof data.error === 'string' && data.error ? data.error : 'Preset library request failed (HTTP ' + response.status + ').')
+        if (typeof data.code === 'string' && data.code) error.libraryCode = data.code
+        throw error
       }
       return data
     }
@@ -403,17 +400,23 @@ window.__ModuleLoader__.load({
       const [editing, setEditing] = React.useState(null)
       const [draftName, setDraftName] = React.useState('')
       const [confirmDeleteId, setConfirmDeleteId] = React.useState(null)
-      const [editorId, setEditorId] = React.useState(null)
-      const [draftBody, setDraftBody] = React.useState('')
+      const [readerDialog, setReaderDialog] = React.useState(null)
       const renameInputRef = React.useRef(null)
       const renameCancelRef = React.useRef(false)
       const renamePendingRef = React.useRef(false)
+      const openedIdRef = React.useRef(null)
+      const syncingRef = React.useRef(false)
+      const busyRef = React.useRef(false)
+      busyRef.current = busy
 
       function libraryErrorText(error) {
         if (error && error.libraryCode === 'no-session') return t('status.noSession')
         if (error && error.libraryCode === 'missing') return t('status.libraryCommandMissing')
         if (error && error.libraryCode === 'network') return t('status.libraryNetwork')
         if (error && error.libraryCode === 'bad-response') return t('status.libraryUnsupportedResponse')
+        if (error && error.libraryCode === 'backup-empty') return t('status.syncEmpty')
+        if (error && error.libraryCode === 'backup-too-large') return t('status.syncTooLarge')
+        if (error && error.libraryCode === 'preset-missing') return t('status.syncPresetMissing')
         return t('status.actionFailed') + ': ' + (error instanceof Error ? error.message : String(error))
       }
 
@@ -480,8 +483,9 @@ window.__ModuleLoader__.load({
         setMenuId(null)
         setEditing(null)
         setConfirmDeleteId(null)
-        setEditorId(null)
-        setDraftBody('')
+        setReaderDialog(null)
+        openedIdRef.current = null
+        syncingRef.current = false
         setStatus(null)
         setItems([])
         setEstimates({})
@@ -522,6 +526,49 @@ window.__ModuleLoader__.load({
         initialize()
         return () => {
           cancelled = true
+        }
+      }, [sessionId])
+
+      React.useEffect(() => {
+        if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
+        let cancelled = false
+        async function syncOpenedFile() {
+          const id = openedIdRef.current
+          if (!id || syncingRef.current || busyRef.current) return
+          if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+          syncingRef.current = true
+          try {
+            const data = await callLibrary(sessionId, 'sync', { id })
+            if (cancelled || openedIdRef.current !== id) return
+            if (!data.changed) return
+            applyLibraryReply(data)
+            const updated = Array.isArray(data.presets) ? data.presets.find((item) => item.id === id) : null
+            if (updated && updated.health && updated.health.status === 'issue') {
+              setStatus({ kind: 'error', text: t('status.readerSyncedIssues') })
+            } else {
+              setStatus({ kind: 'success', text: t('status.readerSynced') })
+            }
+          } catch (error) {
+            if (cancelled) return
+            if (error && error.libraryCode === 'preset-missing') openedIdRef.current = null
+            setStatus({ kind: 'error', text: libraryErrorText(error) })
+          } finally {
+            syncingRef.current = false
+          }
+        }
+        function onVisibilityChange() {
+          if (document.visibilityState !== 'hidden') syncOpenedFile()
+        }
+        window.addEventListener('focus', syncOpenedFile)
+        if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+          document.addEventListener('visibilitychange', onVisibilityChange)
+        }
+        return () => {
+          cancelled = true
+          window.removeEventListener('focus', syncOpenedFile)
+          if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+            document.removeEventListener('visibilitychange', onVisibilityChange)
+          }
         }
       }, [sessionId])
 
@@ -702,50 +749,26 @@ window.__ModuleLoader__.load({
         }
       }
 
-      function openEditor(item) {
+      async function handleOpenContent(item) {
         if (busy) return
-        setEditorId(item.id)
-        setDraftBody(item.content)
         setMenuId(null)
         setConfirmDeleteId(null)
         setEditing(null)
-      }
-
-      function closeEditor() {
-        if (busy) return
-        setEditorId(null)
-        setDraftBody('')
-      }
-
-      async function handleSave() {
-        if (busy || !editorId) return
-        if (!draftBody.trim()) {
-          setStatus({ kind: 'error', text: t('status.emptyFile') })
-          return
-        }
-        if (draftBody.length > MAX_PRESET_CHARS) {
-          setStatus({ kind: 'error', text: t('status.fileTooBig') })
-          return
-        }
+        setReaderDialog(null)
         setBusy(true)
-        setStatus({ kind: 'info', text: t('status.updating') })
+        setStatus({ kind: 'info', text: t('status.openingReader') })
         try {
-          const data = await callLibrary(sessionId, 'update', { id: editorId, content: draftBody })
+          const data = await callLibrary(sessionId, 'open-content', { id: item.id })
           applyLibraryReply(data)
-          const updated = Array.isArray(data.presets) ? data.presets.find((item) => item.id === editorId) : null
-          if (updated && updated.health && updated.health.status === 'issue') {
-            setStatus({ kind: 'error', text: t('status.updatedIssues') })
-          } else if (Array.isArray(data.warnings) && data.warnings.includes('backup-skipped')) {
-            setEditorId(null)
-            setDraftBody('')
-            setStatus({ kind: 'info', text: t('status.updatedNoBackup') })
-          } else {
-            setEditorId(null)
-            setDraftBody('')
-            setStatus({ kind: 'success', text: t('status.updated') })
-          }
+          openedIdRef.current = item.id
+          setStatus({ kind: 'success', text: t('status.readerOpened') })
         } catch (error) {
-          setStatus({ kind: 'error', text: libraryErrorText(error) })
+          if (error && error.libraryCode === 'no-reader') {
+            setReaderDialog({ fileName: item.sourceName || item.name })
+            setStatus(null)
+          } else {
+            setStatus({ kind: 'error', text: libraryErrorText(error) })
+          }
         } finally {
           setBusy(false)
         }
@@ -777,10 +800,7 @@ window.__ModuleLoader__.load({
             delete next[item.id]
             return next
           })
-          if (editorId === item.id) {
-            setEditorId(null)
-            setDraftBody('')
-          }
+          if (openedIdRef.current === item.id) openedIdRef.current = null
           if (editing === item.id) setEditing(null)
           setStatus({ kind: 'success', text: t('status.removed') })
         } catch (error) {
@@ -810,7 +830,6 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const viewItem = editorId ? items.find((item) => item.id === editorId) : null
       const children = []
 
       children.push(
@@ -974,7 +993,7 @@ window.__ModuleLoader__.load({
             const menuChildren = [
               h(
                 'button',
-                { key: 'view', type: 'button', role: 'menuitem', className: 'aq-menu-item', disabled: busy, onClick: () => openEditor(item) },
+                { key: 'view', type: 'button', role: 'menuitem', className: 'aq-menu-item', disabled: busy, onClick: () => handleOpenContent(item) },
                 t('menu.view'),
               ),
               h(
@@ -1060,63 +1079,6 @@ window.__ModuleLoader__.load({
         children.push(h('ul', { key: 'list', className: 'aq-list', 'aria-label': t('section.label') }, rows))
       }
 
-      if (viewItem) {
-        const health = viewItem.health && viewItem.health.status === 'ok' ? 'ok' : 'issue'
-        const editorChildren = [
-          h(
-            'div',
-            { key: 'head', className: 'aq-editor-head' },
-            h('span', { className: 'aq-editor-title' }, t('editor.title') + ' · ' + viewItem.name),
-            h('span', { key: 'file', className: 'aq-editor-file', title: viewItem.sourceName }, t('editor.backup').replace('{name}', viewItem.sourceName)),
-          ),
-          h('textarea', {
-            key: 'textarea',
-            className: 'aq-textarea',
-            value: draftBody,
-            rows: 8,
-            maxLength: MAX_PRESET_CHARS,
-            spellCheck: false,
-            disabled: busy,
-            'aria-label': t('editor.title'),
-            onChange: (event) => setDraftBody(event.target.value),
-          }),
-          h(
-            'div',
-            { key: 'health', className: 'aq-editor-health', 'data-health': health },
-            health === 'ok'
-              ? t('editor.readGreen')
-              : t('health.heading').replace('{n}', String((viewItem.health && viewItem.health.issues && viewItem.health.issues.length) || 1)),
-          ),
-        ]
-        if (health === 'issue') {
-          editorChildren.push(
-            h(
-              'div',
-              { key: 'issues', className: 'aq-issues', role: 'alert' },
-              h(
-                'ul',
-                null,
-                ((viewItem.health && viewItem.health.issues) || [{ code: 'unknown' }]).map((issue, index) =>
-                  h('li', { key: index }, issueText(issue)),
-                ),
-              ),
-              h('div', { className: 'aq-muted' }, t('health.note')),
-            ),
-          )
-        }
-        editorChildren.push(
-          h(
-            'div',
-            { key: 'actions', className: 'aq-editor-actions' },
-            h('button', { type: 'button', className: 'aq-btn aq-primary', disabled: busy, onClick: handleSave }, t('btn.save')),
-            h('button', { type: 'button', className: 'aq-mini', disabled: busy, onClick: closeEditor }, t('btn.close')),
-          ),
-        )
-        children.push(
-          h('div', { key: 'editor', className: 'aq-editor', 'data-editor-id': viewItem.id }, editorChildren),
-        )
-      }
-
       if (status) {
         children.push(
           h(
@@ -1144,6 +1106,60 @@ window.__ModuleLoader__.load({
           t('status.added') + ': ' + items.length,
         ),
       )
+
+      if (readerDialog) {
+        children.push(
+          h(
+            'div',
+            {
+              key: 'reader-dialog-backdrop',
+              className: 'aq-dialog-backdrop',
+              onClick: (event) => {
+                if (event.target === event.currentTarget) setReaderDialog(null)
+              },
+              onKeyDown: (event) => {
+                if (event.key === 'Escape') {
+                  event.preventDefault()
+                  setReaderDialog(null)
+                }
+              },
+            },
+            h(
+              'div',
+              {
+                className: 'aq-dialog',
+                role: 'alertdialog',
+                'aria-modal': 'true',
+                'aria-labelledby': 'aq-reader-title',
+                'aria-describedby': 'aq-reader-desc',
+              },
+              h('div', { id: 'aq-reader-title', className: 'aq-dialog-title' }, t('reader.noReaderTitle')),
+              h(
+                'div',
+                { id: 'aq-reader-desc', className: 'aq-dialog-body' },
+                t('reader.noReaderMessage'),
+                readerDialog.fileName
+                  ? h('div', { className: 'aq-dialog-file' }, readerDialog.fileName)
+                  : null,
+              ),
+              h(
+                'div',
+                { className: 'aq-dialog-actions' },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'aq-btn aq-primary',
+                    autoFocus: true,
+                    onClick: () => setReaderDialog(null),
+                  },
+                  t('btn.close'),
+                ),
+              ),
+            ),
+          ),
+        )
+      }
 
       return h(
         'div',
