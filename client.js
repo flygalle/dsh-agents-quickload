@@ -5,126 +5,267 @@ window.__ModuleLoader__.load({
     const h = React.createElement
     const NS = 'dsh-agents-quickload'
 
-    const LIBRARY_KEY = 'dsh-agents-quickload.v1'
-    const PROJECTION_KEY = 'agentsQuickload'
+    // Read-only migration source. The new library lives in the host profile.
+    const LEGACY_LIBRARY_KEY = 'dsh-agents-quickload.v1'
     const MAX_PRESETS = 80
     const MAX_NAME = 80
     const MAX_PRESET_CHARS = 200000
     const MAX_LOAD_CHARS = 400000
+    const LIBRARY_API_PATH = '/agents-quickload/api'
+    const PROJECTION_KEY = 'agentsQuickload'
 
     const STRINGS = {
       en: {
         'section.label': 'AGENTS presets',
-        'hint.scope': 'Loads into the current conversation only',
+        'hint.scope': 'Loads into this conversation only. Backups stay in this workspace.',
         'btn.add': 'Add md',
         'btn.load': 'Load',
         'btn.unload': 'Unload',
-        'btn.loading': 'Loading…',
+        'btn.save': 'Save content',
+        'btn.close': 'Close',
+        'btn.cancel': 'Cancel',
+        'btn.confirmDelete': 'Remove preset',
         'empty': 'No presets yet. Add .md files to create reusable presets.',
+        'untitled': 'Untitled',
+        'loaded.count': '{n} preset(s) loaded in this conversation',
+        'row.select': 'Select preset',
+        'row.menu': 'Actions for {name}',
+        'health.label': 'Silent check',
+        'health.ok': 'Silent check passed · ready to load',
+        'health.issue': 'Silent check found {n} issue(s) · view / update content for details',
+        'health.heading': 'Silent check found {n} issue(s)',
+        'health.note': 'The content is saved for review. Loading is blocked until these issues are fixed.',
+        'issue.empty': 'Content is empty.',
+        'issue.oversized': 'Content exceeds the 200000-character limit.',
+        'issue.replacement-char': 'Contains {count} U+FFFD replacement character(s), possibly from a non-UTF-8 file.',
+        'issue.control-char': 'Contains {count} invisible control character(s).',
+        'issue.invisible-char': 'Contains {count} zero-width or bidirectional control character(s).',
+        'issue.unpaired-surrogate': 'Contains {count} unpaired UTF-16 surrogate(s).',
+        'issue.unclosed-frontmatter': 'Line 1 starts YAML front matter that is never closed.',
+        'issue.unclosed-fence': 'The code fence opened on line {line} is never closed.',
+        'issue.unknown': 'Unusual content was detected. Review the text carefully.',
+        'menu.label': 'Preset actions',
+        'menu.view': 'View / update content',
+        'menu.rename': 'Rename',
+        'menu.estimate': 'Context estimate',
+        'menu.estimateValue': '≈ {tokens} tokens · {pct}% of the context window',
+        'menu.estimateNoWindow': '≈ {tokens} tokens',
+        'menu.estimateUnavailable': 'Not available',
+        'menu.folder': 'View backup folder',
+        'menu.delete': 'Delete preset',
+        'editor.title': 'View / update content',
+        'editor.backup': 'Backup file: {name}',
+        'editor.readGreen': 'Silent check passed · safe to load',
+        'confirm.delete': 'Remove from the preset list only? The .md backup in this workspace is kept.',
+        'confirm.keep': 'The .md backup in this workspace is kept.',
         'status.selectFirst': 'Select at least one preset first.',
         'status.tooLarge': 'Selection is too large to load (max 400000 characters).',
         'status.loading': 'Adding presets to this conversation…',
         'status.unloading': 'Unloading presets from this conversation…',
+        'status.adding': 'Saving presets and checking the Markdown…',
+        'status.updating': 'Updating the preset and its backup…',
+        'status.removing': 'Removing the preset…',
+        'status.openingFolder': 'Preparing the backup folder…',
+        'status.renaming': 'Renaming the preset…',
         'status.unloadFailed': 'Failed to unload presets',
         'status.unloadCommandMissing': 'Command not found on the host (/agents-quickload-unload). Restart DeepSeek Harness after installing.',
         'status.failed': 'Failed to load presets',
         'status.commandMissing': 'Command not found on the host (/agents-quickload). Restart DeepSeek Harness after installing.',
-        'status.saveFailed': 'Could not save presets in this browser (storage unavailable).',
-        'status.added': 'Presets added',
+        'status.noSession': 'No conversation is available.',
+        'status.added': 'Presets',
         'status.fileTooBig': 'File exceeds the 200000-character limit',
         'status.emptyFile': 'File is empty',
         'status.tooMany': 'Preset limit reached (80)',
         'status.readFailed': 'Could not read file',
-        'status.noSession': 'No conversation is available.',
         'status.emptyName': 'Name cannot be empty; keeping the old name.',
-        'btn.rename': 'Rename',
-        'btn.delete': 'Delete',
-        'btn.confirmDelete': 'Delete',
-        'btn.cancel': 'Cancel',
-        'loaded.count': '{n} AGENT(s) loaded in this conversation',
-        'untitled': 'Untitled',
-        'row.select': 'Select preset',
+        'status.addedChecked': 'Added {n} preset(s). Check each silent-check dot before loading.',
+        'status.addedNoBackup': 'Saved {n} preset(s) to the library, but this conversation has no workspace directory. Workspace backups were skipped.',
+        'status.updated': 'Preset updated. The silent check passed.',
+        'status.updatedIssues': 'Saved, but the silent check found issues. Fix them before loading.',
+        'status.updatedNoBackup': 'Preset updated and the silent check passed, but this conversation has no workspace directory. The backup was not refreshed.',
+        'status.renamed': 'Preset renamed.',
+        'status.removed': 'Removed from presets. The workspace .md backup is kept.',
+        'status.folderOpened': 'Backup folder opened: {path}',
+        'status.actionFailed': 'Preset library action failed',
+        'status.libraryFailed': 'Could not load the preset library',
+        'status.libraryCommandMissing': 'The preset library service is unavailable on the host. Restart DeepSeek Harness and make sure v0.2.0 is installed.',
+        'status.libraryNetwork': 'Could not reach the host preset library service.',
+        'status.libraryUnsupportedResponse': 'The host returned an unsupported library response. Restart DeepSeek Harness so the client and host versions match.',
+        'status.legacyLoadedRename': 'This preset was loaded by an older plugin version. Unload it first, then rename it.',
+        'problem.empty': 'Empty file',
+        'problem.too-large': 'File exceeds the 200000-character limit',
+        'problem.too-many': 'Preset limit reached (80)',
+        'problem.backup-failed': 'Could not write the workspace backup',
+        'problem.invalid': 'Invalid preset',
+        'problem.unknown': 'Could not add this preset',
+        'problem.read-failed': 'Could not read file',
       },
       zh: {
         'section.label': 'AGENTS 预设',
-        'hint.scope': '仅载入当前对话，不修改工作区',
-        'btn.add': '添加 md 文件',
-        'btn.load': '加载所选',
+        'hint.scope': '仅载入当前对话；同名备份保存在当前工作区',
+        'btn.add': '添加 md',
+        'btn.load': '载入',
         'btn.unload': '卸载所选',
-        'btn.loading': '加载中…',
-        'empty': '暂无预设。点击“添加 md 文件”，把要复用的 AGENTS 内容存成可重命名的条目。',
-        'status.selectFirst': '请先勾选至少一个预设。',
-        'status.tooLarge': '所选内容合计超过 400000 字符，请少选几个再加载。',
-        'status.loading': '正在载入当前对话…',
-        'status.unloading': '正在从当前对话卸载…',
-        'status.unloadFailed': '卸载失败',
-        'status.unloadCommandMissing': '未找到主机端卸载命令 /agents-quickload-unload。安装或升级插件后请重启 DeepSeek Harness。',
-        'status.failed': '载入失败',
-        'status.commandMissing': '未找到主机端命令 /agents-quickload。安装或升级插件后请重启 DeepSeek Harness。',
-        'status.saveFailed': '无法在浏览器中保存预设（localStorage 不可用或已满）。',
-        'status.added': '已添加预设',
-        'status.fileTooBig': '文件超过 200000 字符上限',
-        'status.emptyFile': '文件为空',
-        'status.tooMany': '预设数量已达上限（80 个）',
-        'status.readFailed': '无法读取文件',
-        'status.noSession': '当前没有可用的会话。',
-        'status.emptyName': '名称不能为空，保留原名。',
-        'btn.rename': '重命名',
-        'btn.delete': '删除',
-        'btn.confirmDelete': '确认删除',
+        'btn.save': '保存正文',
+        'btn.close': '关闭',
         'btn.cancel': '取消',
-        'loaded.count': '本对话已加载 {n} 个 AGENT',
+        'btn.confirmDelete': '移除预设',
+        'empty': '还没有预设。添加 .md 文件，生成可复用的指令预设。',
         'untitled': '未命名',
-        'row.select': '勾选预设',
+        'loaded.count': '当前对话已载入 {n} 个预设',
+        'row.select': '选择预设',
+        'row.menu': '{name} 的操作',
+        'health.label': '静默体检',
+        'health.ok': '静默体检通过 · 可载入',
+        'health.issue': '静默体检发现 {n} 项问题 · 点击“查看 / 更新正文”核对',
+        'health.heading': '静默体检发现 {n} 项问题',
+        'health.note': '内容已保存供核对；修复前不会载入。',
+        'issue.empty': '内容为空。',
+        'issue.oversized': '内容超过 200000 字符上限。',
+        'issue.replacement-char': '含 {count} 个 U+FFFD 替换字符，可能来自非 UTF-8 文件。',
+        'issue.control-char': '含 {count} 个不可见控制字符。',
+        'issue.invisible-char': '含 {count} 个零宽或双向文本控制字符。',
+        'issue.unpaired-surrogate': '含 {count} 个不成对的 UTF-16 代理码位。',
+        'issue.unclosed-frontmatter': '第 1 行的 YAML front matter 未闭合。',
+        'issue.unclosed-fence': '第 {line} 行开始的代码围栏未闭合。',
+        'issue.unknown': '发现异常内容，请仔细核对正文。',
+        'menu.label': '预设操作',
+        'menu.view': '查看 / 更新正文',
+        'menu.rename': '重命名',
+        'menu.estimate': '上下文预估',
+        'menu.estimateValue': '约 {tokens} tokens · 占上下文窗口 {pct}%',
+        'menu.estimateNoWindow': '约 {tokens} tokens',
+        'menu.estimateUnavailable': '暂不可用',
+        'menu.folder': '查看备份文件夹',
+        'menu.delete': '删除预设',
+        'editor.title': '查看 / 更新正文',
+        'editor.backup': '备份文件：{name}',
+        'editor.readGreen': '静默体检通过 · 可安全载入',
+        'confirm.delete': '仅从预设列表移除？当前工作区中的同名 .md 备份会保留。',
+        'confirm.keep': '当前工作区中的 .md 备份会保留。',
+        'status.selectFirst': '请先选择至少一个预设。',
+        'status.tooLarge': '所选内容过大，无法一次载入（上限 400000 字符）。',
+        'status.loading': '正在将预设加入当前对话…',
+        'status.unloading': '正在从当前对话卸载预设…',
+        'status.adding': '正在保存预设并体检 Markdown…',
+        'status.updating': '正在更新预设与备份…',
+        'status.removing': '正在移除预设…',
+        'status.openingFolder': '正在准备备份文件夹…',
+        'status.renaming': '正在重命名预设…',
+        'status.unloadFailed': '卸载预设失败',
+        'status.unloadCommandMissing': '宿主缺少卸载命令（/agents-quickload-unload）。请重启 DeepSeek Harness 或重装插件。',
+        'status.failed': '载入预设失败',
+        'status.commandMissing': '宿主缺少载入命令（/agents-quickload）。请重启 DeepSeek Harness 或重装插件。',
+        'status.noSession': '当前没有可用对话。',
+        'status.added': '预设总数',
+        'status.fileTooBig': '文件超过 200000 字符上限',
+        'status.emptyFile': '文件内容为空',
+        'status.tooMany': '预设数量已达上限（80）',
+        'status.readFailed': '文件读取失败',
+        'status.emptyName': '名称不能为空，保留原名称。',
+        'status.addedChecked': '已添加 {n} 个预设，请查看右侧体检圆点后再载入。',
+        'status.addedNoBackup': '已将 {n} 个预设保存到预设库；当前对话没有工作区目录，未写入工作区备份。',
+        'status.updated': '正文已更新，静默体检通过。',
+        'status.updatedIssues': '正文已保存，但静默体检发现异常；修复前不会载入。',
+        'status.updatedNoBackup': '正文已更新，静默体检通过；当前对话没有工作区目录，备份未同步刷新。',
+        'status.renamed': '预设已重命名。',
+        'status.removed': '已从预设列表移除，工作区中的 .md 备份仍保留。',
+        'status.folderOpened': '已打开备份文件夹：{path}',
+        'status.actionFailed': '预设库操作失败',
+        'status.libraryFailed': '预设库载入失败',
+        'status.libraryCommandMissing': '宿主缺少预设库服务。请重启 DeepSeek Harness 并确认 v0.2.0 已安装。',
+        'status.libraryNetwork': '无法连接宿主预设库服务。',
+        'status.libraryUnsupportedResponse': '宿主返回了不兼容的预设库结果，请重启 DeepSeek Harness，确保客户端与宿主版本一致。',
+        'status.legacyLoadedRename': '该预设由旧版插件载入，请先卸载再重命名。',
+        'problem.empty': '文件内容为空',
+        'problem.too-large': '文件超过 200000 字符上限',
+        'problem.too-many': '预设数量已达上限（80）',
+        'problem.backup-failed': '写入工作区备份失败',
+        'problem.invalid': '预设格式无效',
+        'problem.unknown': '无法添加该预设',
+        'problem.read-failed': '文件读取失败',
       },
     }
 
     const CSS = `
-.aq-root{display:flex;flex-direction:column;gap:6px;min-width:0}
-.aq-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
-.aq-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:28px;padding:0 8px;border:0.5px solid transparent;border-radius:var(--dsw-radius-sm);background:transparent;box-shadow:inset 0 0 0 var(--dsh-hairline-width,0.5px) var(--dsh-button-outline-color,var(--dsw-alias-border-l3));color:var(--dsw-alias-label-primary);font-family:inherit;font-size:12px;line-height:18px;font-weight:400;cursor:pointer;white-space:nowrap;flex:0 0 auto}
-.aq-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
-.aq-btn:active:not(:disabled){background:var(--dsw-alias-interactive-bg-active)}
-.aq-btn:disabled{opacity:.4;cursor:not-allowed}
-.aq-btn:focus-visible,.aq-icon:focus-visible,.aq-mini:focus-visible,.aq-input:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
-.aq-hint{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary);line-height:16px}
-.aq-list{display:flex;flex-direction:column;gap:2px;max-height:220px;overflow-y:auto;margin:0;padding:0;list-style:none}
-.aq-row{display:flex;align-items:flex-start;gap:6px;min-height:28px;height:auto;padding:2px 6px;border-radius:var(--dsw-radius-xs)}
-.aq-row:hover{background:var(--dsw-alias-interactive-bg-hover)}
-.aq-check{flex:none;margin:7px 0 0;width:14px;height:14px;accent-color:var(--dsw-alias-brand-primary);cursor:pointer}
-.aq-name{flex:1;min-width:0;padding:4px 0;line-height:20px;white-space:normal;overflow-wrap:anywhere;word-break:break-word;font:var(--dsw-font-xs-13);color:var(--dsw-alias-label-primary)}
-.aq-input{flex:1;min-width:0;height:24px;margin-top:2px;padding:0 6px;border:0.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-xs);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xs-13);outline:none}
-.aq-input:focus{border-color:var(--dsw-alias-brand-primary)}
-.aq-icon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;margin-top:2px;padding:0;border:none;border-radius:var(--dsw-radius-xs);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}
-.aq-icon:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
-.aq-mini{flex:none;height:24px;margin-top:2px;padding:0 8px;border:0.5px solid transparent;border-radius:var(--dsw-radius-xs);background:transparent;box-shadow:inset 0 0 0 var(--dsh-hairline-width,0.5px) var(--dsh-button-outline-color,var(--dsw-alias-border-l3));color:var(--dsw-alias-label-primary);font-family:inherit;font-size:12px;line-height:18px;cursor:pointer;white-space:nowrap}
-.aq-mini:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.aq-root,.aq-root *{box-sizing:border-box}
+.aq-root{display:flex;flex-direction:column;gap:10px;width:100%;min-width:0;padding:12px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xs-13);text-align:left}
+.aq-head{display:flex;flex-direction:column;gap:3px;min-width:0}
+.aq-title{display:flex;align-items:center;gap:6px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xs-strong-13)}
+.aq-hint{color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12)}
+.aq-toolbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.aq-btn,.aq-mini{display:inline-flex;align-items:center;justify-content:center;gap:4px;margin:0;border-radius:999px;font-family:inherit;white-space:nowrap;appearance:none;-webkit-appearance:none;cursor:pointer;transition:background-color .12s ease,border-color .12s ease,color .12s ease}
+.aq-btn{height:30px;padding:0 11px;border:1px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-button-elevated-fill);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-strong-12)}
+.aq-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l4)}
+.aq-btn.aq-primary{background:var(--dsw-alias-button-primary-fill);border-color:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground)}
+.aq-btn.aq-primary:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover);border-color:var(--dsw-alias-button-primary-hover)}
+.aq-mini{height:26px;padding:0 10px;border:1px solid var(--dsw-alias-border-l3);background:transparent;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12)}
+.aq-mini:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
 .aq-mini.aq-danger{color:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-primary)}
-.aq-empty{padding:4px 2px;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary);line-height:16px}
-.aq-status{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-secondary);line-height:16px;word-break:break-word}
+.aq-mini.aq-danger:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-danger)}
+.aq-btn:disabled,.aq-mini:disabled,.aq-more:disabled,.aq-menu-item:disabled,.aq-add[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
+.aq-add{position:relative;display:inline-flex}
+.aq-add input{display:none}
+.aq-add svg,.aq-more svg{flex:none;display:block}
+.aq-loaded{color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12);overflow-wrap:anywhere}
+.aq-empty{padding:14px 10px;border:1px dashed var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12);text-align:center;overflow-wrap:anywhere}
+.aq-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;max-height:320px;overflow-y:auto;overscroll-behavior:contain}
+.aq-entry{display:flex;flex-direction:column;min-width:0}
+.aq-row{display:flex;align-items:center;gap:6px;min-height:36px;min-width:0;padding:4px 4px 4px 6px;border-radius:var(--dsw-radius-sm)}
+.aq-row:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.aq-check{flex:none;width:15px;height:15px;margin:0;accent-color:var(--dsw-alias-button-info-fill);cursor:pointer}
+.aq-name{flex:1;min-width:0;padding:0;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xs-13);overflow-wrap:anywhere;cursor:text}
+.aq-rename{flex:1;min-width:0;height:28px;padding:0 7px;border:1px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-xs);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xs-13);outline:none}
+.aq-health{flex:none;width:8px;height:8px;border-radius:50%}
+.aq-health[data-health="ok"]{background:var(--dsw-alias-state-success-primary)}
+.aq-health[data-health="issue"]{background:var(--dsw-alias-state-error-primary)}
+.aq-more{flex:none;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:none;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}
+.aq-more:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.aq-menu{display:flex;flex-direction:column;gap:2px;margin:2px 4px 6px 22px;padding:4px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-2);box-shadow:0 6px 16px rgba(0,0,0,.24)}
+.aq-menu-item{display:flex;align-items:center;width:100%;min-height:30px;padding:5px 8px;border:none;border-radius:var(--dsw-radius-xs);background:transparent;color:var(--dsw-alias-label-primary);font-family:inherit;font-size:13px;line-height:20px;text-align:left;cursor:pointer;appearance:none;-webkit-appearance:none}
+.aq-menu-item:hover:not(:disabled),.aq-menu-item:focus-visible{background:var(--dsw-alias-interactive-bg-hover);outline:none}
+.aq-menu-item.aq-danger{color:var(--dsw-alias-state-error-primary)}
+.aq-menu-sep{height:1px;margin:2px 4px;background:var(--dsw-alias-border-l2)}
+.aq-menu-info{display:flex;flex-direction:column;gap:2px;padding:5px 8px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12);overflow-wrap:anywhere}
+.aq-meta-label{color:var(--dsw-alias-label-tertiary);font-weight:500}
+.aq-menu-warning{color:var(--dsw-alias-state-error-primary)}
+.aq-confirm{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 4px 6px 22px;padding:9px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12)}
+.aq-confirm-text{flex-basis:100%;overflow-wrap:anywhere}
+.aq-editor{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-2)}
+.aq-editor-head{display:flex;flex-direction:column;gap:2px;min-width:0}
+.aq-editor-title{color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-strong-12);overflow-wrap:anywhere}
+.aq-editor-file{color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12);overflow-wrap:anywhere}
+.aq-textarea{display:block;width:100%;min-height:150px;resize:vertical;padding:8px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-xs);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);outline:none}
+.aq-textarea:disabled{opacity:.6}
+.aq-editor-health{font:var(--dsw-font-xxs-12)}
+.aq-editor-health[data-health="ok"]{color:var(--dsw-alias-state-success-primary)}
+.aq-editor-health[data-health="issue"]{color:var(--dsw-alias-state-error-primary)}
+.aq-issues{color:var(--dsw-alias-state-error-primary);font:var(--dsw-font-xxs-12);overflow-wrap:anywhere}
+.aq-issues ul{margin:0;padding-left:18px}
+.aq-muted{color:var(--dsw-alias-label-tertiary)}
+.aq-editor-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.aq-status{color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12);overflow-wrap:anywhere}
 .aq-status[data-kind="error"]{color:var(--dsw-alias-state-error-primary)}
 .aq-status[data-kind="success"]{color:var(--dsw-alias-state-success-primary)}
-.aq-loaded{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-secondary);line-height:16px;word-break:break-word}
+.aq-status[data-kind="info"]{color:var(--dsw-alias-label-secondary)}
+.aq-btn:focus-visible,.aq-mini:focus-visible,.aq-more:focus-visible,.aq-menu-item:focus-visible,.aq-rename:focus-visible,.aq-textarea:focus-visible,.aq-check:focus-visible{outline:2px solid var(--dsw-focus-ring-color,var(--dsw-alias-button-info-fill));outline-offset:2px}
 `
 
-    function newId() {
-      return 'p-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10)
-    }
-
-    function readLibrary() {
+    function readLegacyLibrary() {
       try {
-        const raw = localStorage.getItem(LIBRARY_KEY)
+        if (typeof localStorage === 'undefined') return []
+        const raw = localStorage.getItem(LEGACY_LIBRARY_KEY)
         if (!raw) return []
         const data = JSON.parse(raw)
         const items = []
         if (data && Array.isArray(data.items)) {
-          for (const it of data.items) {
-            if (!it || typeof it.id !== 'string' || typeof it.name !== 'string' || typeof it.content !== 'string') continue
+          for (const item of data.items) {
+            if (!item || typeof item.id !== 'string' || typeof item.name !== 'string' || typeof item.content !== 'string') continue
             if (items.length >= MAX_PRESETS) break
             items.push({
-              id: it.id,
-              name: it.name.slice(0, MAX_NAME) || 'Untitled',
-              content: it.content.slice(0, MAX_PRESET_CHARS),
+              id: item.id,
+              name: item.name.slice(0, MAX_NAME).trim() || 'Untitled',
+              content: item.content.slice(0, MAX_PRESET_CHARS),
             })
           }
         }
@@ -134,12 +275,11 @@ window.__ModuleLoader__.load({
       }
     }
 
-    function writeLibrary(items) {
+    function clearLegacyLibrary() {
       try {
-        localStorage.setItem(LIBRARY_KEY, JSON.stringify({ version: 1, items }))
-        return true
+        if (typeof localStorage !== 'undefined') localStorage.removeItem(LEGACY_LIBRARY_KEY)
       } catch {
-        return false
+        /* a failed cleanup just leaves an idempotent migration source behind */
       }
     }
 
@@ -161,392 +301,810 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function IconPen() {
+    function IconMore() {
       return h(
         'svg',
-        { width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
-        h('path', { d: 'M11.6 2.6l1.8 1.8L5 12.8 2.8 13.2l.4-2.2z' }),
+        { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'currentColor', 'aria-hidden': true },
+        h('circle', { cx: 8, cy: 3.5, r: 1.25 }),
+        h('circle', { cx: 8, cy: 8, r: 1.25 }),
+        h('circle', { cx: 8, cy: 12.5, r: 1.25 }),
       )
     }
 
-    function IconClose() {
-      return h(
-        'svg',
-        { width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', 'aria-hidden': true },
-        h('path', { d: 'M4 4l8 8M12 4l-8 8' }),
-      )
+    function libraryError(code, message) {
+      const error = new Error(message || code)
+      error.libraryCode = code
+      return error
+    }
+
+    function commandResult(response) {
+      if (!response || typeof response !== 'object') return null
+      if (response.ok === false) {
+        const failure = response.error
+        throw new Error(typeof failure === 'string' ? failure : failure && (failure.message || failure.code) ? (failure.message || failure.code) : 'Library command failed.')
+      }
+      if (response.value && typeof response.value === 'object' && response.value.result) return response.value.result
+      return response.result || null
+    }
+
+    async function callLibrary(sessionId, action, extra) {
+      if (!sessionId) throw libraryError('no-session')
+      let response
+      try {
+        response = await fetch(LIBRARY_API_PATH, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ sessionId, action, ...(extra || {}) }),
+          credentials: 'same-origin',
+          cache: 'no-store',
+        })
+      } catch {
+        throw libraryError('network')
+      }
+      let data
+      try {
+        data = await response.json()
+      } catch {
+        if ((response.status === 404 || response.status === 405) && !response.ok) throw libraryError('missing')
+        throw libraryError('bad-response')
+      }
+      if (!data || typeof data !== 'object') throw libraryError('bad-response')
+      if (!response.ok || data.ok !== true) {
+        if ((response.status === 404 || response.status === 405) && typeof data.error !== 'string') throw libraryError('missing')
+        throw new Error(typeof data.error === 'string' && data.error ? data.error : 'Preset library request failed (HTTP ' + response.status + ').')
+      }
+      return data
+    }
+
+    function formatNumber(value) {
+      return String(Math.max(0, Math.round(Number(value) || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
     }
 
     function QuickLoadPanel(props) {
-      const sessionId = props.sessionId
-      const t = props.t
+      const { t, sessionId, executeCommand } = props
       const useProjection = typeof props.useProjection === 'function' ? props.useProjection : null
       const loadedView = useProjection ? useProjection(PROJECTION_KEY) : null
-      const loadedNames = Array.isArray(loadedView) ? loadedView : []
-      const loadedKey = loadedNames.join('\u0000')
-      const loadedNameSet = new Set(loadedNames)
+      const loadedRefs = React.useMemo
+        ? React.useMemo(() => {
+            const source = Array.isArray(loadedView) ? loadedView : []
+            return source.map((entry) =>
+              typeof entry === 'string'
+                ? { id: null, name: entry }
+                : { id: entry && typeof entry.id === 'string' ? entry.id : null, name: entry && typeof entry.name === 'string' ? entry.name : '' },
+            )
+          }, [loadedView])
+        : (Array.isArray(loadedView) ? loadedView : []).map((entry) =>
+            typeof entry === 'string'
+              ? { id: null, name: entry }
+              : { id: entry && typeof entry.id === 'string' ? entry.id : null, name: entry && typeof entry.name === 'string' ? entry.name : '' },
+          )
+      const loadedKey = JSON.stringify(loadedRefs.map((entry) => [entry.id, entry.name]))
+      const loadedIds = new Set(loadedRefs.filter((entry) => entry.id).map((entry) => entry.id))
+      const loadedLegacyNames = new Set(loadedRefs.filter((entry) => !entry.id).map((entry) => entry.name))
+
+      const initialSelected = {}
+      for (const entry of loadedRefs) {
+        const id = entry.id || null
+        if (id) initialSelected[id] = true
+      }
       const [items, setItems] = React.useState([])
-      const [selected, setSelected] = React.useState({})
+      const [estimates, setEstimates] = React.useState({})
+      const [contextInfo, setContextInfo] = React.useState(null)
       const [hydrated, setHydrated] = React.useState(false)
-      const [editing, setEditing] = React.useState(null)
-      const [draft, setDraft] = React.useState('')
-      const [confirmId, setConfirmId] = React.useState(null)
+      const [selected, setSelected] = React.useState(initialSelected)
       const [busy, setBusy] = React.useState(false)
       const [status, setStatus] = React.useState(null)
-      const fileRef = React.useRef(null)
-      const cancelRef = React.useRef(false)
+      const [menuId, setMenuId] = React.useState(null)
+      const [editing, setEditing] = React.useState(null)
+      const [draftName, setDraftName] = React.useState('')
+      const [confirmDeleteId, setConfirmDeleteId] = React.useState(null)
+      const [editorId, setEditorId] = React.useState(null)
+      const [draftBody, setDraftBody] = React.useState('')
+      const renameInputRef = React.useRef(null)
+      const renameCancelRef = React.useRef(false)
+      const renamePendingRef = React.useRef(false)
+
+      function libraryErrorText(error) {
+        if (error && error.libraryCode === 'no-session') return t('status.noSession')
+        if (error && error.libraryCode === 'missing') return t('status.libraryCommandMissing')
+        if (error && error.libraryCode === 'network') return t('status.libraryNetwork')
+        if (error && error.libraryCode === 'bad-response') return t('status.libraryUnsupportedResponse')
+        return t('status.actionFailed') + ': ' + (error instanceof Error ? error.message : String(error))
+      }
+
+      function applyLibraryReply(data) {
+        if (!data || typeof data !== 'object') return
+        if (Array.isArray(data.presets)) setItems(data.presets)
+        if (data.estimates && typeof data.estimates === 'object') setEstimates(data.estimates)
+        if (Object.prototype.hasOwnProperty.call(data, 'context')) setContextInfo(data.context || null)
+      }
+
+      function issueText(issue) {
+        const key = 'issue.' + (issue && issue.code ? issue.code : 'unknown')
+        let text = t(key)
+        if (text === key) text = t('issue.unknown')
+        return text.replace('{count}', String(issue && issue.count !== undefined ? issue.count : '?')).replace('{line}', String(issue && issue.line !== undefined ? issue.line : '?'))
+      }
+
+      function healthSummary(item) {
+        const health = item && item.health
+        if (!health || health.status !== 'ok') {
+          const count = health && Array.isArray(health.issues) ? health.issues.length : 1
+          return t('health.issue').replace('{n}', String(count))
+        }
+        return t('health.ok')
+      }
+
+      function healthTitle(item) {
+        const health = item && item.health
+        if (health && health.status === 'ok') return t('health.ok')
+        const details = health && Array.isArray(health.issues) ? health.issues.map(issueText).join(' ') : ''
+        return t('health.label') + ': ' + (details || t('issue.unknown'))
+      }
+
+      function estimateText(item) {
+        const tokens = estimates[item.id]
+        if (typeof tokens !== 'number' || !Number.isFinite(tokens)) return t('menu.estimateUnavailable')
+        const formatted = formatNumber(tokens)
+        if (!contextInfo || !Number.isFinite(contextInfo.contextWindow) || contextInfo.contextWindow <= 0) {
+          return t('menu.estimateNoWindow').replace('{tokens}', formatted)
+        }
+        const pct = (tokens / contextInfo.contextWindow) * 100
+        const shown = pct > 0 && pct < 0.1 ? '<0.1' : pct.toFixed(1)
+        return t('menu.estimateValue').replace('{tokens}', formatted).replace('{pct}', shown)
+      }
+
+      function problemText(problem) {
+        const key = 'problem.' + (problem && problem.code ? problem.code : 'unknown')
+        let text = t(key)
+        if (text === key) text = t('problem.unknown')
+        const file = problem && problem.file ? ' — ' + problem.file : ''
+        const detail = problem && problem.detail ? ' (' + problem.detail + ')' : ''
+        return text + file + detail
+      }
 
       React.useEffect(() => {
-        setItems(readLibrary())
-        setHydrated(true)
-      }, [])
+        const next = {}
+        for (const entry of loadedRefs) if (entry.id) next[entry.id] = true
+        setSelected(next)
+      }, [loadedKey])
 
       React.useEffect(() => {
+        let cancelled = false
+        setHydrated(false)
+        setMenuId(null)
         setEditing(null)
-        setConfirmId(null)
+        setConfirmDeleteId(null)
+        setEditorId(null)
+        setDraftBody('')
         setStatus(null)
+        setItems([])
+        setEstimates({})
+        setContextInfo(null)
+        if (!sessionId) {
+          setStatus({ kind: 'error', text: t('status.noSession') })
+          setHydrated(true)
+          return undefined
+        }
+        async function initialize() {
+          try {
+            const legacy = readLegacyLibrary()
+            const data =
+              legacy.length > 0
+                ? await callLibrary(sessionId, 'import-legacy', { items: legacy })
+                : await callLibrary(sessionId, 'list', {})
+            if (cancelled) return
+            applyLibraryReply(data)
+            if (legacy.length > 0) {
+              const legacyProblems = Array.isArray(data.problems) ? data.problems : []
+              if (legacyProblems.length > 0) {
+                // Keep the old browser copy until every entry has a host-side home or backup.
+                setStatus({ kind: 'error', text: data.problems.map(problemText).join(' · ') })
+              } else {
+                clearLegacyLibrary()
+                if (Array.isArray(data.warnings) && data.warnings.includes('backup-skipped')) {
+                  setStatus({ kind: 'info', text: t('status.addedNoBackup').replace('{n}', String((data.added || []).length)) })
+                }
+              }
+            }
+          } catch (error) {
+            if (cancelled) return
+            setStatus({ kind: 'error', text: t('status.libraryFailed') + ': ' + libraryErrorText(error) })
+          } finally {
+            if (!cancelled) setHydrated(true)
+          }
+        }
+        initialize()
+        return () => {
+          cancelled = true
+        }
       }, [sessionId])
 
-      React.useEffect(() => {
-        if (!hydrated) return
-        const next = {}
-        for (const item of items) {
-          if (loadedNameSet.has(item.name)) next[item.id] = true
-        }
-        setSelected(next)
-      }, [sessionId, hydrated, loadedKey])
-
-      const persist = (nextItems) => {
-        if (!writeLibrary(nextItems)) {
-          setStatus({ kind: 'error', text: t('status.saveFailed') })
-        }
+      async function runConversationCommand(line, missingKey) {
+        if (!sessionId) throw new Error(t('status.noSession'))
+        const response = await executeCommand(sessionId, line, [])
+        const result = commandResult(response)
+        if (!result) throw new Error(t(missingKey))
+        if (result.kind !== 'success') throw new Error(result.text || t('status.failed'))
+        return result
       }
 
-      const onFiles = async (event) => {
-        const files = Array.from(event.target.files || [])
-        event.target.value = ''
-        if (files.length === 0) return
-        const added = []
-        const problems = []
-        for (const file of files) {
-          if (items.length + added.length >= MAX_PRESETS) {
-            problems.push(t('status.tooMany'))
-            break
-          }
-          let text
-          try {
-            text = await readFileText(file)
-          } catch {
-            problems.push(t('status.readFailed') + ': ' + file.name)
-            continue
-          }
-          if (text.trim().length === 0) {
-            problems.push(t('status.emptyFile') + ': ' + file.name)
-            continue
-          }
-          if (text.length > MAX_PRESET_CHARS) {
-            problems.push(t('status.fileTooBig') + ': ' + file.name)
-            continue
-          }
-          const name = (file.name.replace(/\.(md|markdown)$/i, '').trim() || t('untitled')).slice(0, MAX_NAME)
-          added.push({ id: newId(), name, content: text })
-        }
-        if (added.length > 0) {
-          const nextItems = [...items, ...added]
-          const nextSelected = { ...selected }
-          for (const a of added) nextSelected[a.id] = true
-          setItems(nextItems)
-          setSelected(nextSelected)
-          persist(nextItems)
-          setStatus(problems.length > 0 ? { kind: 'error', text: problems.join('; ') } : null)
-        } else if (problems.length > 0) {
-          setStatus({ kind: 'error', text: problems.join('; ') })
-        }
-      }
-
-      const toggle = (id) => {
-        const nextSelected = { ...selected }
-        if (nextSelected[id]) delete nextSelected[id]
-        else nextSelected[id] = true
-        setSelected(nextSelected)
-      }
-
-      const startRename = (item) => {
-        setConfirmId(null)
-        cancelRef.current = false
-        setEditing(item.id)
-        setDraft(item.name)
-      }
-
-      const commitRename = () => {
-        if (!editing) return
-        const id = editing
-        const raw = draft.trim()
-        if (raw.length === 0) {
-          setEditing(null)
-          setDraft((items.find((i) => i.id === id) || { name: '' }).name)
-          setStatus({ kind: 'error', text: t('status.emptyName') })
-          return
-        }
-        const name = raw.slice(0, MAX_NAME)
-        const nextItems = items.map((i) => (i.id === id ? { ...i, name } : i))
-        setEditing(null)
-        setItems(nextItems)
-        const nextSelected = { ...selected }
-        delete nextSelected[id]
-        if (loadedNameSet.has(name)) nextSelected[id] = true
-        setSelected(nextSelected)
-        persist(nextItems)
-      }
-
-      const removePreset = (id) => {
-        setConfirmId(null)
-        if (editing === id) setEditing(null)
-        const nextItems = items.filter((i) => i.id !== id)
-        const nextSelected = { ...selected }
-        delete nextSelected[id]
-        setItems(nextItems)
-        setSelected(nextSelected)
-        persist(nextItems)
-      }
-
-      const loadSelected = async () => {
+      async function handleFiles(fileList) {
         if (busy) return
+        const files = Array.from(fileList || [])
+        if (files.length === 0) return
         if (!sessionId) {
           setStatus({ kind: 'error', text: t('status.noSession') })
           return
         }
-        const chosen = items.filter((i) => selected[i.id])
-        if (chosen.length === 0) {
+        const localProblems = []
+        const outbound = []
+        for (const file of files) {
+          const fileName = typeof file.name === 'string' && file.name ? file.name : 'Untitled.md'
+          let content
+          try {
+            content = await readFileText(file)
+          } catch {
+            localProblems.push({ file: fileName, code: 'read-failed' })
+            continue
+          }
+          if (!content.trim()) {
+            localProblems.push({ file: fileName, code: 'empty' })
+            continue
+          }
+          if (content.length > MAX_PRESET_CHARS) {
+            localProblems.push({ file: fileName, code: 'too-large' })
+            continue
+          }
+          const stem = fileName.replace(/\.[^./\\]+$/, '').trim() || t('untitled')
+          outbound.push({ fileName, name: stem.slice(0, MAX_NAME), content })
+        }
+        if (outbound.length === 0) {
+          setStatus({ kind: 'error', text: localProblems.map(problemText).join(' · ') })
+          return
+        }
+        setBusy(true)
+        setStatus({ kind: 'info', text: t('status.adding') })
+        try {
+          const data = await callLibrary(sessionId, 'add', { files: outbound })
+          applyLibraryReply(data)
+          const added = Array.isArray(data.added) ? data.added : []
+          if (added.length > 0) {
+            setSelected((previous) => {
+              const next = { ...previous }
+              for (const entry of added) next[entry.id] = true
+              return next
+            })
+          }
+          const problems = [...localProblems, ...(Array.isArray(data.problems) ? data.problems : [])]
+          if (problems.length > 0) {
+            setStatus({ kind: 'error', text: problems.map(problemText).join(' · ') })
+          } else if (Array.isArray(data.warnings) && data.warnings.includes('backup-skipped')) {
+            setStatus({ kind: 'info', text: t('status.addedNoBackup').replace('{n}', String(added.length)) })
+          } else {
+            setStatus({ kind: 'success', text: t('status.addedChecked').replace('{n}', String(added.length)) })
+          }
+        } catch (error) {
+          setStatus({ kind: 'error', text: libraryErrorText(error) })
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      async function handleLoad() {
+        if (busy) return
+        const targets = items.filter(
+          (item) => selected[item.id] && !loadedIds.has(item.id) && !loadedLegacyNames.has(item.name),
+        )
+        if (targets.length === 0) {
           setStatus({ kind: 'error', text: t('status.selectFirst') })
           return
         }
-        const targets = chosen.filter((i) => !loadedNameSet.has(i.name))
-        if (targets.length === 0) return
-        let total = 0
-        for (const c of targets) total += c.content.length
+        const total = targets.reduce((sum, item) => sum + item.content.length, 0)
         if (total > MAX_LOAD_CHARS) {
           setStatus({ kind: 'error', text: t('status.tooLarge') })
           return
         }
         setBusy(true)
+        setMenuId(null)
+        setConfirmDeleteId(null)
         setStatus({ kind: 'info', text: t('status.loading') })
         try {
-          const line = '/agents-quickload ' + JSON.stringify({
-            items: targets.map((i) => ({ name: i.name, content: i.content })),
-          })
-          const res = await props.executeCommand(sessionId, line)
-          if (!res || res.ok !== true) {
-            const detail = res && res.error ? res.error.message || res.error.code : 'remote error'
-            throw new Error(detail || 'remote error')
-          }
-          if (res.value === undefined || res.value === null) throw new Error(t('status.commandMissing'))
-          const result = res.value.result
-          if (!result || result.kind !== 'success') throw new Error((result && result.text) || t('status.failed'))
+          await runConversationCommand(
+            '/agents-quickload ' + JSON.stringify({ ids: targets.map((item) => item.id) }),
+            'status.commandMissing',
+          )
           setStatus(null)
-        } catch (err) {
-          setStatus({
-            kind: 'error',
-            text: t('status.failed') + ': ' + (err && err.message ? err.message : String(err)),
-          })
+        } catch (error) {
+          setStatus({ kind: 'error', text: error instanceof Error ? error.message : String(error) })
         } finally {
           setBusy(false)
         }
       }
 
-      const unloadSelected = async () => {
+      async function handleUnload() {
         if (busy) return
-        if (!sessionId) {
-          setStatus({ kind: 'error', text: t('status.noSession') })
-          return
+        const ids = []
+        const names = []
+        for (const item of items) {
+          if (!selected[item.id]) continue
+          if (loadedIds.has(item.id)) ids.push(item.id)
+          if (loadedLegacyNames.has(item.name)) names.push(item.name)
         }
-        const chosen = items.filter((i) => selected[i.id])
-        if (chosen.length === 0) {
+        if (ids.length === 0 && names.length === 0) {
           setStatus({ kind: 'error', text: t('status.selectFirst') })
           return
         }
-        const names = []
-        for (const item of chosen) {
-          if (loadedNameSet.has(item.name) && !names.includes(item.name)) names.push(item.name)
-        }
-        if (names.length === 0) return
         setBusy(true)
+        setMenuId(null)
+        setConfirmDeleteId(null)
         setStatus({ kind: 'info', text: t('status.unloading') })
         try {
-          const line = '/agents-quickload-unload ' + JSON.stringify({ names })
-          const res = await props.executeCommand(sessionId, line)
-          if (!res || res.ok !== true) {
-            const detail = res && res.error ? res.error.message || res.error.code : 'remote error'
-            throw new Error(detail || 'remote error')
-          }
-          if (res.value === undefined || res.value === null) throw new Error(t('status.unloadCommandMissing'))
-          const result = res.value.result
-          if (!result || result.kind !== 'success') throw new Error((result && result.text) || t('status.unloadFailed'))
+          const payload = {}
+          if (ids.length > 0) payload.ids = ids
+          if (names.length > 0) payload.names = names
+          await runConversationCommand(
+            '/agents-quickload-unload ' + JSON.stringify(payload),
+            'status.unloadCommandMissing',
+          )
           setStatus(null)
-        } catch (err) {
-          setStatus({
-            kind: 'error',
-            text: t('status.unloadFailed') + ': ' + (err && err.message ? err.message : String(err)),
-          })
+        } catch (error) {
+          setStatus({ kind: 'error', text: error instanceof Error ? error.message : String(error) })
         } finally {
           setBusy(false)
         }
       }
 
-      if (!hydrated) return h('div', { className: 'aq-root' })
-      const selectedItems = items.filter((i) => selected[i.id])
-      const loadTargets = selectedItems.filter((i) => !loadedNameSet.has(i.name))
-      const unloadTargets = selectedItems.filter((i) => loadedNameSet.has(i.name))
-      const children = [
-        h('style', { key: 'css' }, CSS),
+      function startRename(item) {
+        if (busy) return
+        renameCancelRef.current = false
+        renamePendingRef.current = false
+        setEditing(item.id)
+        setDraftName(item.name)
+        setMenuId(null)
+        setConfirmDeleteId(null)
+      }
+
+      async function commitRename() {
+        if (renamePendingRef.current) return
+        const id = editing
+        if (!id) return
+        const item = items.find((entry) => entry.id === id)
+        setEditing(null)
+        if (!item) return
+        const name = draftName.trim().slice(0, MAX_NAME)
+        if (!name) {
+          setStatus({ kind: 'error', text: t('status.emptyName') })
+          return
+        }
+        if (name === item.name) return
+        if (loadedLegacyNames.has(item.name) && !loadedIds.has(item.id)) {
+          setStatus({ kind: 'error', text: t('status.legacyLoadedRename') })
+          return
+        }
+        renamePendingRef.current = true
+        setBusy(true)
+        setStatus({ kind: 'info', text: t('status.renaming') })
+        try {
+          const data = await callLibrary(sessionId, 'rename', { id, name })
+          applyLibraryReply(data)
+          setStatus({ kind: 'success', text: t('status.renamed') })
+        } catch (error) {
+          setStatus({ kind: 'error', text: libraryErrorText(error) })
+        } finally {
+          renamePendingRef.current = false
+          setBusy(false)
+        }
+      }
+
+      function openEditor(item) {
+        if (busy) return
+        setEditorId(item.id)
+        setDraftBody(item.content)
+        setMenuId(null)
+        setConfirmDeleteId(null)
+        setEditing(null)
+      }
+
+      function closeEditor() {
+        if (busy) return
+        setEditorId(null)
+        setDraftBody('')
+      }
+
+      async function handleSave() {
+        if (busy || !editorId) return
+        if (!draftBody.trim()) {
+          setStatus({ kind: 'error', text: t('status.emptyFile') })
+          return
+        }
+        if (draftBody.length > MAX_PRESET_CHARS) {
+          setStatus({ kind: 'error', text: t('status.fileTooBig') })
+          return
+        }
+        setBusy(true)
+        setStatus({ kind: 'info', text: t('status.updating') })
+        try {
+          const data = await callLibrary(sessionId, 'update', { id: editorId, content: draftBody })
+          applyLibraryReply(data)
+          const updated = Array.isArray(data.presets) ? data.presets.find((item) => item.id === editorId) : null
+          if (updated && updated.health && updated.health.status === 'issue') {
+            setStatus({ kind: 'error', text: t('status.updatedIssues') })
+          } else if (Array.isArray(data.warnings) && data.warnings.includes('backup-skipped')) {
+            setEditorId(null)
+            setDraftBody('')
+            setStatus({ kind: 'info', text: t('status.updatedNoBackup') })
+          } else {
+            setEditorId(null)
+            setDraftBody('')
+            setStatus({ kind: 'success', text: t('status.updated') })
+          }
+        } catch (error) {
+          setStatus({ kind: 'error', text: libraryErrorText(error) })
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      async function handleRemove(item) {
+        if (busy) return
+        setConfirmDeleteId(null)
+        setBusy(true)
+        setStatus({ kind: 'info', text: t('status.removing') })
+        try {
+          const ids = []
+          const names = []
+          if (loadedIds.has(item.id)) ids.push(item.id)
+          if (loadedLegacyNames.has(item.name)) names.push(item.name)
+          if (ids.length > 0 || names.length > 0) {
+            const payload = {}
+            if (ids.length > 0) payload.ids = ids
+            if (names.length > 0) payload.names = names
+            await runConversationCommand(
+              '/agents-quickload-unload ' + JSON.stringify(payload),
+              'status.unloadCommandMissing',
+            )
+          }
+          const data = await callLibrary(sessionId, 'remove', { id: item.id })
+          applyLibraryReply(data)
+          setSelected((previous) => {
+            const next = { ...previous }
+            delete next[item.id]
+            return next
+          })
+          if (editorId === item.id) {
+            setEditorId(null)
+            setDraftBody('')
+          }
+          if (editing === item.id) setEditing(null)
+          setStatus({ kind: 'success', text: t('status.removed') })
+        } catch (error) {
+          if (error && error.libraryCode) setStatus({ kind: 'error', text: libraryErrorText(error) })
+          else setStatus({ kind: 'error', text: t('status.actionFailed') + ': ' + (error instanceof Error ? error.message : String(error)) })
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      async function handleOpenFolder(item) {
+        if (busy) return
+        setMenuId(null)
+        setBusy(true)
+        setStatus({ kind: 'info', text: t('status.openingFolder') })
+        try {
+          const data = await callLibrary(sessionId, 'open-folder', { id: item.id })
+          applyLibraryReply(data)
+          setStatus({
+            kind: 'success',
+            text: t('status.folderOpened').replace('{path}', data.relativePath || data.openedPath || item.id),
+          })
+        } catch (error) {
+          setStatus({ kind: 'error', text: libraryErrorText(error) })
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      const viewItem = editorId ? items.find((item) => item.id === editorId) : null
+      const children = []
+
+      children.push(
         h(
           'div',
-          { key: 'bar', className: 'aq-bar' },
+          { key: 'head', className: 'aq-head' },
+          h('span', { className: 'aq-title' }, t('section.label')),
+          h('span', { className: 'aq-hint' }, t('hint.scope')),
+        ),
+      )
+      children.push(
+        h(
+          'div',
+          { key: 'toolbar', className: 'aq-toolbar' },
           h(
-            'button',
-            {
-              type: 'button',
-              className: 'aq-btn',
-              onClick: () => fileRef.current && fileRef.current.click(),
-            },
+            'label',
+            { className: 'aq-btn aq-add', 'aria-disabled': busy || !hydrated ? 'true' : undefined },
             h(IconPlus),
             h('span', null, t('btn.add')),
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'aq-btn',
-              disabled: busy || loadTargets.length === 0,
-              title: t('hint.scope'),
-              onClick: loadSelected,
-            },
-            t('btn.load'),
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'aq-btn',
-              disabled: busy || unloadTargets.length === 0,
-              onClick: unloadSelected,
-            },
-            t('btn.unload'),
-          ),
-        ),
-        h('input', {
-          key: 'file',
-          ref: fileRef,
-          type: 'file',
-          accept: '.md,.markdown,text/markdown,text/plain',
-          multiple: true,
-          style: { display: 'none' },
-          onChange: onFiles,
-        }),
-        h('div', { key: 'hint', className: 'aq-hint' }, t('hint.scope')),
-      ]
-
-      if (items.length === 0) {
-        children.push(h('div', { key: 'empty', className: 'aq-empty' }, t('empty')))
-      } else {
-        children.push(
-          h(
-            'ul',
-            { key: 'list', className: 'aq-list', 'aria-label': t('section.label') },
-            items.map((item) => {
-              const isEditing = editing === item.id
-              const isConfirm = confirmId === item.id
-              return h(
-                'li',
-                { key: item.id, className: 'aq-row', 'data-session-panel-row': '' },
-                h('input', {
-                  type: 'checkbox',
-                  className: 'aq-check',
-                  checked: !!selected[item.id],
-                  'aria-label': t('row.select') + ' ' + item.name,
-                  onChange: () => toggle(item.id),
-                }),
-                isEditing
-                  ? h('input', {
-                      className: 'aq-input',
-                      value: draft,
-                      maxLength: MAX_NAME,
-                      autoFocus: true,
-                      'aria-label': t('btn.rename'),
-                      onChange: (e) => setDraft(e.target.value),
-                      onKeyDown: (e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault()
-                          e.currentTarget.blur()
-                        } else if (e.key === 'Escape') {
-                          e.preventDefault()
-                          cancelRef.current = true
-                          e.currentTarget.blur()
-                        }
-                      },
-                      onBlur: () => {
-                        if (cancelRef.current) {
-                          cancelRef.current = false
-                          setEditing(null)
-                          return
-                        }
-                        commitRename()
-                      },
-                      onFocus: (e) => e.currentTarget.select(),
-                    })
-                  : h(
-                      'span',
-                      {
-                        className: 'aq-name',
-                        title: item.name,
-                        onDoubleClick: () => startRename(item),
-                      },
-                      item.name,
-                    ),
-                isConfirm
-                  ? h(
-                      React.Fragment,
-                      null,
-                      h(
-                        'button',
-                        { type: 'button', className: 'aq-mini aq-danger', onClick: () => removePreset(item.id) },
-                        t('btn.confirmDelete'),
-                      ),
-                      h(
-                        'button',
-                        { type: 'button', className: 'aq-mini', onClick: () => setConfirmId(null) },
-                        t('btn.cancel'),
-                      ),
-                    )
-                  : h(
-                      React.Fragment,
-                      null,
-                      h(
-                        'button',
-                        {
-                          type: 'button',
-                          className: 'aq-icon',
-                          title: t('btn.rename'),
-                          'aria-label': t('btn.rename'),
-                          onClick: () => startRename(item),
-                        },
-                        h(IconPen),
-                      ),
-                      h(
-                        'button',
-                        {
-                          type: 'button',
-                          className: 'aq-icon',
-                          title: t('btn.delete'),
-                          'aria-label': t('btn.delete'),
-                          onClick: () => setConfirmId(item.id),
-                        },
-                        h(IconClose),
-                      ),
-                    ),
-              )
+            h('input', {
+              type: 'file',
+              accept: '.md,.markdown,text/markdown,text/plain',
+              multiple: true,
+              disabled: busy || !hydrated,
+              'data-aq-add': 'true',
+              'aria-label': t('btn.add'),
+              onChange: (event) => {
+                const input = event.target
+                Promise.resolve(handleFiles(input.files)).finally(() => {
+                  try {
+                    input.value = ''
+                  } catch {
+                    /* some file pickers use a read-only value */
+                  }
+                })
+              },
             }),
           ),
+          h('button', { type: 'button', className: 'aq-btn aq-primary', disabled: busy || !hydrated, onClick: handleLoad }, t('btn.load')),
+          h('button', { type: 'button', className: 'aq-btn', disabled: busy || !hydrated, onClick: handleUnload }, t('btn.unload')),
+        ),
+      )
+      children.push(
+        h(
+          'div',
+          { key: 'loaded', className: 'aq-loaded', 'data-loaded-count': String(loadedRefs.length) },
+          t('loaded.count').replace('{n}', String(loadedRefs.length)),
+        ),
+      )
+
+      if (!hydrated || items.length === 0) {
+        children.push(h('div', { key: 'empty', className: 'aq-empty' }, t('empty')))
+      } else {
+        const rows = []
+        for (const item of items) {
+          const health = item.health && item.health.status === 'ok' ? 'ok' : 'issue'
+          const isEditing = editing === item.id
+          const isMenuOpen = menuId === item.id
+          const isConfirming = confirmDeleteId === item.id
+          const rowChildren = []
+          rowChildren.push(
+            h('input', {
+              key: 'check',
+              type: 'checkbox',
+              className: 'aq-check',
+              checked: selected[item.id] === true,
+              disabled: busy,
+              'aria-label': t('row.select') + ': ' + item.name,
+              onChange: (event) => {
+                const checked = !!event.target.checked
+                setSelected((previous) => ({ ...previous, [item.id]: checked }))
+              },
+            }),
+          )
+          if (isEditing) {
+            rowChildren.push(
+              h('input', {
+                key: 'rename',
+                ref: renameInputRef,
+                className: 'aq-rename',
+                type: 'text',
+                value: draftName,
+                maxLength: MAX_NAME,
+                autoFocus: true,
+                spellCheck: false,
+                'aria-label': t('menu.rename'),
+                onChange: (event) => setDraftName(event.target.value),
+                onKeyDown: (event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault()
+                    if (event.currentTarget && typeof event.currentTarget.blur === 'function') event.currentTarget.blur()
+                  } else if (event.key === 'Escape') {
+                    event.preventDefault()
+                    renameCancelRef.current = true
+                    if (event.currentTarget && typeof event.currentTarget.blur === 'function') event.currentTarget.blur()
+                  }
+                },
+                onBlur: () => {
+                  if (renameCancelRef.current) {
+                    renameCancelRef.current = false
+                    setEditing(null)
+                    return
+                  }
+                  commitRename()
+                },
+                onFocus: (event) => {
+                  if (event.currentTarget && typeof event.currentTarget.select === 'function') event.currentTarget.select()
+                },
+              }),
+            )
+          } else {
+            rowChildren.push(
+              h(
+                'span',
+                {
+                  key: 'name',
+                  className: 'aq-name',
+                  title: item.name,
+                  onDoubleClick: () => startRename(item),
+                },
+                item.name,
+              ),
+            )
+          }
+          rowChildren.push(
+            h('span', {
+              key: 'health',
+              className: 'aq-health',
+              'data-health': health,
+              role: 'img',
+              'aria-label': t('health.label') + ': ' + healthTitle(item),
+              title: healthTitle(item),
+            }),
+          )
+          rowChildren.push(
+            h(
+              'button',
+              {
+                key: 'more',
+                type: 'button',
+                className: 'aq-more',
+                disabled: busy,
+                'aria-label': t('row.menu').replace('{name}', item.name),
+                title: t('row.menu').replace('{name}', item.name),
+                'aria-haspopup': 'menu',
+                'aria-expanded': isMenuOpen,
+                onClick: () => {
+                  setMenuId((current) => (current === item.id ? null : item.id))
+                  setConfirmDeleteId(null)
+                },
+              },
+              h(IconMore),
+            ),
+          )
+          const entryChildren = [h('div', { key: 'row', className: 'aq-row' }, rowChildren)]
+
+          if (isMenuOpen) {
+            const menuChildren = [
+              h(
+                'button',
+                { key: 'view', type: 'button', role: 'menuitem', className: 'aq-menu-item', disabled: busy, onClick: () => openEditor(item) },
+                t('menu.view'),
+              ),
+              h(
+                'button',
+                { key: 'rename', type: 'button', role: 'menuitem', className: 'aq-menu-item', disabled: busy, onClick: () => startRename(item) },
+                t('menu.rename'),
+              ),
+              h('div', { key: 'sep-a', className: 'aq-menu-sep', role: 'separator' }),
+              h(
+                'div',
+                { key: 'estimate', className: 'aq-menu-info' },
+                h('span', { className: 'aq-meta-label' }, t('menu.estimate')),
+                h('span', null, estimateText(item)),
+              ),
+            ]
+            if (health === 'issue') {
+              menuChildren.push(h('div', { key: 'warning', className: 'aq-menu-info aq-menu-warning' }, healthTitle(item)))
+            }
+            menuChildren.push(h('div', { key: 'sep-b', className: 'aq-menu-sep', role: 'separator' }))
+            menuChildren.push(
+              h(
+                'button',
+                { key: 'folder', type: 'button', role: 'menuitem', className: 'aq-menu-item', disabled: busy, onClick: () => handleOpenFolder(item) },
+                t('menu.folder'),
+              ),
+            )
+            menuChildren.push(
+              h(
+                'button',
+                {
+                  key: 'delete',
+                  type: 'button',
+                  role: 'menuitem',
+                  className: 'aq-menu-item aq-danger',
+                  disabled: busy,
+                  onClick: () => {
+                    setConfirmDeleteId(item.id)
+                    setMenuId(null)
+                  },
+                },
+                t('menu.delete'),
+              ),
+            )
+            entryChildren.push(
+              h('div', { key: 'menu', className: 'aq-menu', role: 'menu', 'aria-label': t('menu.label') }, menuChildren),
+            )
+          }
+
+          if (isConfirming) {
+            entryChildren.push(
+              h(
+                'div',
+                { key: 'confirm', className: 'aq-confirm' },
+                h('span', { className: 'aq-confirm-text' }, t('confirm.delete')),
+                h(
+                  'button',
+                  { type: 'button', className: 'aq-mini aq-danger', disabled: busy, onClick: () => handleRemove(item) },
+                  t('btn.confirmDelete'),
+                ),
+                h(
+                  'button',
+                  { type: 'button', className: 'aq-mini', disabled: busy, onClick: () => setConfirmDeleteId(null) },
+                  t('btn.cancel'),
+                ),
+              ),
+            )
+          }
+
+          rows.push(
+            h(
+              'li',
+              {
+                key: item.id,
+                className: 'aq-entry',
+                'data-preset-id': item.id,
+                'data-health': health,
+              },
+              entryChildren,
+            ),
+          )
+        }
+        children.push(h('ul', { key: 'list', className: 'aq-list', 'aria-label': t('section.label') }, rows))
+      }
+
+      if (viewItem) {
+        const health = viewItem.health && viewItem.health.status === 'ok' ? 'ok' : 'issue'
+        const editorChildren = [
+          h(
+            'div',
+            { key: 'head', className: 'aq-editor-head' },
+            h('span', { className: 'aq-editor-title' }, t('editor.title') + ' · ' + viewItem.name),
+            h('span', { key: 'file', className: 'aq-editor-file', title: viewItem.sourceName }, t('editor.backup').replace('{name}', viewItem.sourceName)),
+          ),
+          h('textarea', {
+            key: 'textarea',
+            className: 'aq-textarea',
+            value: draftBody,
+            rows: 8,
+            maxLength: MAX_PRESET_CHARS,
+            spellCheck: false,
+            disabled: busy,
+            'aria-label': t('editor.title'),
+            onChange: (event) => setDraftBody(event.target.value),
+          }),
+          h(
+            'div',
+            { key: 'health', className: 'aq-editor-health', 'data-health': health },
+            health === 'ok'
+              ? t('editor.readGreen')
+              : t('health.heading').replace('{n}', String((viewItem.health && viewItem.health.issues && viewItem.health.issues.length) || 1)),
+          ),
+        ]
+        if (health === 'issue') {
+          editorChildren.push(
+            h(
+              'div',
+              { key: 'issues', className: 'aq-issues', role: 'alert' },
+              h(
+                'ul',
+                null,
+                ((viewItem.health && viewItem.health.issues) || [{ code: 'unknown' }]).map((issue, index) =>
+                  h('li', { key: index }, issueText(issue)),
+                ),
+              ),
+              h('div', { className: 'aq-muted' }, t('health.note')),
+            ),
+          )
+        }
+        editorChildren.push(
+          h(
+            'div',
+            { key: 'actions', className: 'aq-editor-actions' },
+            h('button', { type: 'button', className: 'aq-btn aq-primary', disabled: busy, onClick: handleSave }, t('btn.save')),
+            h('button', { type: 'button', className: 'aq-mini', disabled: busy, onClick: closeEditor }, t('btn.close')),
+          ),
+        )
+        children.push(
+          h('div', { key: 'editor', className: 'aq-editor', 'data-editor-id': viewItem.id }, editorChildren),
         )
       }
 
@@ -559,6 +1117,7 @@ window.__ModuleLoader__.load({
               className: 'aq-status',
               'data-kind': status.kind,
               role: status.kind === 'error' ? 'alert' : 'status',
+              'aria-live': status.kind === 'error' ? 'assertive' : 'polite',
             },
             status.text,
           ),
@@ -570,30 +1129,37 @@ window.__ModuleLoader__.load({
           {
             key: 'added',
             className: 'aq-status',
-            'data-kind': 'success',
+            'data-kind': 'info',
             'data-added-count': String(items.length),
           },
           t('status.added') + ': ' + items.length,
         ),
       )
-      children.push(
-        h(
-          'div',
-          {
-            key: 'loaded',
-            className: 'aq-loaded',
-            'data-loaded-count': String(loadedNames.length),
-          },
-          t('loaded.count').replace('{n}', String(loadedNames.length)),
-        ),
+
+      return h(
+        'div',
+        {
+          className: 'aq-root',
+          'data-hydrated': hydrated ? 'true' : 'false',
+          'data-busy': busy ? 'true' : 'false',
+          'aria-busy': busy,
+        },
+        children,
       )
-      return h('div', { className: 'aq-root' }, children)
     }
 
     return {
       inject: ['slots', 'locale', 'remote', 'remote.commands'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, STRINGS), 'agents-quickload: dictionaries')
+        ctx.effect(() => {
+          if (typeof document === 'undefined' || !document.head) return undefined
+          const style = document.createElement('style')
+          style.dataset.aqStyle = 'agents-quickload'
+          style.textContent = CSS
+          document.head.appendChild(style)
+          return () => style.remove()
+        }, 'agents-quickload: styles')
         const t = ctx.locale.bind(NS)
         const executeCommand = (sessionId, line) => ctx.remote.commands.execute(sessionId, line, [])
         const Section = (props) => h(QuickLoadPanel, { ...props, t, executeCommand })

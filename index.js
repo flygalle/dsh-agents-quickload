@@ -1,11 +1,20 @@
+import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import path from 'node:path'
+import {
+  PresetStore,
+  MAX_ITEMS,
+  MAX_NAME_CHARS,
+  MAX_PRESET_CHARS,
+  MAX_TOTAL_CHARS,
+  ensureBackup,
+} from './store.js'
 
 export const inject = ['commands', 'sessionProjections']
 
-const MAX_ITEMS = 80
-const MAX_NAME_CHARS = 80
-const MAX_PRESET_CHARS = 200000
-const MAX_TOTAL_CHARS = 400000
+const REPLY_PREFIX = 'AQV2:'
+export const LIBRARY_API_PATH = '/agents-quickload/api'
+const MAX_LIBRARY_BODY_BYTES = 16 * 1024 * 1024
 
 function fail(text) {
   return { kind: 'error', text }
@@ -27,10 +36,13 @@ function unescapeXmlAttr(value) {
     .replace(/&amp;/g, '&')
 }
 
-function normalizePayload(rawInput) {
+function normalizeLoadPayload(rawInput) {
   const text = typeof rawInput === 'string' ? rawInput.trim() : ''
   if (text.length === 0) {
-    return { error: 'Usage: /agents-quickload {"items":[{"name":"...","content":"..."}]}' }
+    return {
+      error:
+        'Usage: /agents-quickload {"ids":["..."]} or /agents-quickload {"items":[{"name":"...","content":"..."}]}',
+    }
   }
   let parsed
   try {
@@ -38,8 +50,25 @@ function normalizePayload(rawInput) {
   } catch {
     return { error: 'Invalid JSON payload.' }
   }
-  if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.items)) {
-    return { error: 'Payload must be {"items":[{"name":"...","content":"..."}]}.' }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { error: 'Payload must be an object with ids or items.' }
+  }
+  if (Array.isArray(parsed.ids)) {
+    if (Array.isArray(parsed.items)) return { error: 'Provide either ids or items, not both.' }
+    if (parsed.ids.length === 0) return { error: 'No presets to load.' }
+    if (parsed.ids.length > MAX_ITEMS) return { error: `Too many presets in one load (max ${MAX_ITEMS}).` }
+    const ids = []
+    for (const raw of parsed.ids) {
+      if (typeof raw !== 'string') return { error: 'Each preset id must be a string.' }
+      const id = raw.trim()
+      if (!id) return { error: 'Preset id cannot be empty.' }
+      if (!ids.includes(id)) ids.push(id)
+    }
+    return { ids }
+  }
+
+  if (!Array.isArray(parsed.items)) {
+    return { error: 'Payload must be {"ids":["..."]} or {"items":[{"name":"...","content":"..."}]}.' }
   }
   if (parsed.items.length === 0) return { error: 'No presets to load.' }
   if (parsed.items.length > MAX_ITEMS) return { error: `Too many presets in one load (max ${MAX_ITEMS}).` }
@@ -70,7 +99,7 @@ function normalizePayload(rawInput) {
 function normalizeUnloadPayload(rawInput) {
   const text = typeof rawInput === 'string' ? rawInput.trim() : ''
   if (text.length === 0) {
-    return { error: 'Usage: /agents-quickload-unload {"names":["..."]}' }
+    return { error: 'Usage: /agents-quickload-unload {"ids":["..."],"names":["..."]}' }
   }
   let parsed
   try {
@@ -78,44 +107,82 @@ function normalizeUnloadPayload(rawInput) {
   } catch {
     return { error: 'Invalid JSON payload.' }
   }
-  if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.names)) {
-    return { error: 'Payload must be {"names":["..."]}.' }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { error: 'Payload must be {"ids":["..."],"names":["..."]}.' }
   }
-  if (parsed.names.length === 0) return { error: 'No presets to unload.' }
-  if (parsed.names.length > MAX_ITEMS) {
+  if (!Array.isArray(parsed.ids) && !Array.isArray(parsed.names)) {
+    return { error: 'Payload must provide an ids array and/or a names array.' }
+  }
+  const ids = []
+  const names = []
+  for (const [field, list] of [
+    ['ids', ids],
+    ['names', names],
+  ]) {
+    if (parsed[field] === undefined) continue
+    if (!Array.isArray(parsed[field])) return { error: `Payload field "${field}" must be an array.` }
+    if (parsed[field].length > MAX_ITEMS) {
+      return { error: `Too many presets in one unload (max ${MAX_ITEMS}).` }
+    }
+    for (const raw of parsed[field]) {
+      if (typeof raw !== 'string') return { error: `Each entry in ${field} must be a string.` }
+      const value = field === 'names' ? raw.trim().slice(0, MAX_NAME_CHARS) : raw.trim()
+      if (!value) return { error: field === 'names' ? 'Preset name cannot be empty.' : 'Preset id cannot be empty.' }
+      if (!list.includes(value)) list.push(value)
+    }
+  }
+  if (ids.length + names.length === 0) return { error: 'No presets to unload.' }
+  if (ids.length + names.length > MAX_ITEMS) {
     return { error: `Too many presets in one unload (max ${MAX_ITEMS}).` }
   }
-  const names = []
-  for (const raw of parsed.names) {
-    if (typeof raw !== 'string') return { error: 'Each preset name must be a string.' }
-    const name = raw.trim().slice(0, MAX_NAME_CHARS)
-    if (name.length === 0) return { error: 'Preset name cannot be empty.' }
-    if (!names.includes(name)) names.push(name)
-  }
-  return { names }
+  return { ids, names }
 }
 
 function createPresetMessage(item) {
-  const text = `<agents-preset name="${escapeXmlAttr(item.name)}">\n${item.content}\n</agents-preset>`
+  const attributes = []
+  if (typeof item.presetId === 'string' && item.presetId) attributes.push(`id="${escapeXmlAttr(item.presetId)}"`)
+  attributes.push(`name="${escapeXmlAttr(item.name)}"`)
+  if (typeof item.revision === 'string' && item.revision) attributes.push(`revision="${escapeXmlAttr(item.revision)}"`)
+  const text = `<agents-preset ${attributes.join(' ')}>\n${item.content}\n</agents-preset>`
+  const source = { kind: 'agents-quickload', form: 'instructions' }
+  if (typeof item.presetId === 'string' && item.presetId) {
+    source.presetId = item.presetId
+    if (typeof item.revision === 'string' && item.revision) source.revision = item.revision
+  }
   return {
     id: randomUUID(),
     role: 'user',
     content: [{ type: 'text', text }],
-    source: { kind: 'agents-quickload', form: 'instructions' },
+    source,
   }
 }
 
-function presetNameOf(message) {
+function parseOpeningAttributes(value) {
+  const attrs = {}
+  for (const match of value.matchAll(/([A-Za-z_][\w-]*)="([^"]*)"/g)) attrs[match[1]] = unescapeXmlAttr(match[2])
+  return attrs
+}
+
+function presetRefOf(message) {
   if (!message || typeof message !== 'object') return null
   const source = message.source
   if (!source || source.kind !== 'agents-quickload') return null
+  let id = typeof source.presetId === 'string' && source.presetId ? source.presetId : null
+  let name = null
   const content = Array.isArray(message.content) ? message.content : []
   for (const block of content) {
     if (!block || block.type !== 'text' || typeof block.text !== 'string') continue
-    const match = /^<agents-preset name="([^"]*)">/.exec(block.text)
-    if (match) return unescapeXmlAttr(match[1])
+    const match = /^<agents-preset\b([^>]*)>/.exec(block.text)
+    if (!match) continue
+    const attrs = parseOpeningAttributes(match[1])
+    if (!id && typeof attrs.id === 'string' && attrs.id) id = attrs.id
+    if (typeof attrs.name === 'string') name = attrs.name
+    break
   }
-  return null
+  if (name === null && typeof source.name === 'string') name = source.name
+  if (name === null) name = ''
+  if (!id && !name) return null
+  return { id, name }
 }
 
 const PROJECTION_KEY = 'agentsQuickload'
@@ -125,8 +192,18 @@ function emptyProjectionState() {
   return {
     queues: { 'next-turn': [], 'next-step': [] },
     visible: [],
-    names: [],
+    loaded: [],
   }
+}
+
+function validRef(ref) {
+  return (
+    ref !== null &&
+    typeof ref === 'object' &&
+    !Array.isArray(ref) &&
+    (ref.id === null || typeof ref.id === 'string') &&
+    typeof ref.name === 'string'
+  )
 }
 
 function projectionStateParse(value) {
@@ -138,7 +215,7 @@ function projectionStateParse(value) {
   }
   for (const target of PROJECTION_QUEUES) {
     const queue = value.queues[target]
-    if (!Array.isArray(queue) || queue.some((name) => name !== null && typeof name !== 'string')) {
+    if (!Array.isArray(queue) || queue.some((entry) => entry !== null && !validRef(entry))) {
       throw new Error(`Invalid agentsQuickload projection state: queue ${target}.`)
     }
   }
@@ -146,37 +223,50 @@ function projectionStateParse(value) {
     throw new Error('Invalid agentsQuickload projection state: visible.')
   }
   for (const entry of value.visible) {
-    if (!entry || typeof entry !== 'object' || !Number.isSafeInteger(entry.seq) || typeof entry.name !== 'string') {
+    if (!entry || typeof entry !== 'object' || !Number.isSafeInteger(entry.seq) || !validRef(entry)) {
       throw new Error('Invalid agentsQuickload projection state: visible entry.')
     }
   }
-  if (!Array.isArray(value.names) || value.names.some((name) => typeof name !== 'string')) {
-    throw new Error('Invalid agentsQuickload projection state: names.')
+  if (!Array.isArray(value.loaded) || value.loaded.some((entry) => !validRef(entry))) {
+    throw new Error('Invalid agentsQuickload projection state: loaded.')
   }
   return value
 }
 
 function projectionViewParse(value) {
-  if (!Array.isArray(value) || value.some((name) => typeof name !== 'string')) {
+  if (!Array.isArray(value) || value.some((entry) => !validRef(entry))) {
     throw new Error('Invalid agentsQuickload projection view.')
   }
   return value
 }
 
-function deriveLoadedNames(queues, visible) {
-  const set = new Set()
-  for (const target of PROJECTION_QUEUES) {
-    for (const name of queues[target]) if (name) set.add(name)
+function deriveLoadedRefs(queues, visible) {
+  const byKey = new Map()
+  const add = (ref) => {
+    if (!ref) return
+    const key = ref.id ? `id:${ref.id}` : `name:${ref.name}`
+    if (!byKey.has(key)) byKey.set(key, { id: ref.id, name: ref.name })
   }
-  for (const entry of visible) if (entry.name) set.add(entry.name)
-  return Array.from(set).sort()
+  for (const target of PROJECTION_QUEUES) {
+    for (const ref of queues[target]) add(ref)
+  }
+  for (const entry of visible) add(entry)
+  return Array.from(byKey.values()).sort((a, b) => {
+    if (a.name !== b.name) return a.name < b.name ? -1 : 1
+    const aid = a.id || ''
+    const bid = b.id || ''
+    return aid < bid ? -1 : aid > bid ? 1 : 0
+  })
 }
 
-function withProjectionNames(state) {
-  const names = deriveLoadedNames(state.queues, state.visible)
-  const prev = state.names
-  const same = Array.isArray(prev) && prev.length === names.length && prev.every((name, i) => name === names[i])
-  return { ...state, names: same ? prev : names }
+function withProjectionLoaded(state) {
+  const loaded = deriveLoadedRefs(state.queues, state.visible)
+  const prev = state.loaded
+  const same =
+    Array.isArray(prev) &&
+    prev.length === loaded.length &&
+    prev.every((entry, i) => entry.id === loaded[i].id && entry.name === loaded[i].name)
+  return { ...state, loaded: same ? prev : loaded }
 }
 
 function applyProjection(state, event) {
@@ -197,11 +287,11 @@ function applyProjection(state, event) {
     ) {
       return state
     }
-    const inserted = Array.isArray(data.inserted) ? data.inserted.map((message) => presetNameOf(message)) : []
+    const inserted = Array.isArray(data.inserted) ? data.inserted.map((message) => presetRefOf(message)) : []
     if (inserted.length === 0 && removedCount === 0) return state
     const nextQueue = queue.slice()
     nextQueue.splice(start, removedCount, ...inserted)
-    return withProjectionNames({
+    return withProjectionLoaded({
       ...state,
       queues: { ...state.queues, [data.target]: nextQueue },
     })
@@ -209,34 +299,34 @@ function applyProjection(state, event) {
   const surfaceOp = event.surfaceOp
   if (surfaceOp === 'append') {
     if (event.type !== 'user/message') return state
-    const name = presetNameOf(event.data)
-    if (!name) return state
-    return withProjectionNames({ ...state, visible: [...state.visible, { seq: event.seq, name }] })
+    const ref = presetRefOf(event.data)
+    if (!ref) return state
+    return withProjectionLoaded({ ...state, visible: [...state.visible, { seq: event.seq, ...ref }] })
   }
   if (surfaceOp && typeof surfaceOp === 'object' && surfaceOp.op === 'replace') {
     const startSeq = surfaceOp.startSeq
     const endSeq = surfaceOp.endSeq
     if (!Number.isSafeInteger(startSeq) || !Number.isSafeInteger(endSeq) || startSeq > endSeq) return state
     const visible = state.visible.filter((entry) => entry.seq < startSeq || entry.seq > endSeq)
-    const name = event.type === 'user/message' ? presetNameOf(event.data) : null
-    if (visible.length === state.visible.length && !name) return state
-    return withProjectionNames({
+    const ref = event.type === 'user/message' ? presetRefOf(event.data) : null
+    if (visible.length === state.visible.length && !ref) return state
+    return withProjectionLoaded({
       ...state,
-      visible: name ? [...visible, { seq: event.seq, name }] : visible,
+      visible: ref ? [...visible, { seq: event.seq, ...ref }] : visible,
     })
   }
   return state
 }
 
-const agentsQuickloadProjection = {
+export const agentsQuickloadProjection = {
   key: PROJECTION_KEY,
   stateSchema: { parse: projectionStateParse },
-  stateVersion: 1,
+  stateVersion: 2,
   init: () => emptyProjectionState(),
   apply: applyProjection,
   wire: {
     viewSchema: { parse: projectionViewParse },
-    view: (state) => state.names,
+    view: (state) => state.loaded,
     summary: false,
   },
 }
@@ -288,9 +378,18 @@ async function flushSession(ctx, session) {
   }
 }
 
+function matchingRef(ref, ids, names) {
+  if (!ref) return false
+  // Library-loaded messages are tracked by stable id so renames cannot break unloading.
+  // Name matching remains only for presets injected by older plugin versions.
+  if (ref.id) return ids.has(ref.id)
+  return names.has(ref.name)
+}
+
 async function unloadCommand(ctx, { agent, rawInput }) {
   const payload = normalizeUnloadPayload(rawInput)
   if (payload.error) return fail(payload.error)
+  const ids = new Set(payload.ids)
   const names = new Set(payload.names)
   let removed = 0
 
@@ -300,8 +399,9 @@ async function unloadCommand(ctx, { agent, rawInput }) {
     if (Array.isArray(inbox.nextStep)) pending.push(...inbox.nextStep)
     if (Array.isArray(inbox.nextTurn)) pending.push(...inbox.nextTurn)
     for (const message of pending) {
-      const name = presetNameOf(message)
-      if (name && names.has(name) && typeof inbox.remove === 'function' && inbox.remove(message.id)) removed += 1
+      if (matchingRef(presetRefOf(message), ids, names) && typeof inbox.remove === 'function' && inbox.remove(message.id)) {
+        removed += 1
+      }
     }
   }
 
@@ -314,11 +414,9 @@ async function unloadCommand(ctx, { agent, rawInput }) {
     for (const seq of nodes) {
       const event = bySeq.get(seq)
       if (!event || event.type !== 'user/message') continue
-      const name = presetNameOf(event.data)
-      if (name && names.has(name)) targets.push(event)
+      if (matchingRef(presetRefOf(event.data), ids, names)) targets.push(event)
     }
     if (targets.length > 0) {
-      const originalCtx = ctx
       for (const event of targets) {
         const carrier = {
           id: randomUUID(),
@@ -337,7 +435,7 @@ async function unloadCommand(ctx, { agent, rawInput }) {
               {
                 shadowedRange: { start: event.seq, end: event.seq },
                 shadowedSeqs: [event.seq],
-                shadowedTokenCount: shadowPriceOf(originalCtx, session, event),
+                shadowedTokenCount: shadowPriceOf(ctx, session, event),
               },
             ],
             ['user/message', carrier, intent],
@@ -355,7 +453,421 @@ async function unloadCommand(ctx, { agent, rawInput }) {
   return { kind: 'success', text: `Unloaded ${removed} AGENTS preset(s) from this conversation.` }
 }
 
+async function loadCommand(ctx, store, { agent, rawInput }) {
+  const payload = normalizeLoadPayload(rawInput)
+  if (payload.error) return fail(payload.error)
+  let items
+  if (payload.ids) {
+    try {
+      const library = await store.list()
+      const byId = new Map(library.map((item) => [item.id, item]))
+      items = []
+      let total = 0
+      for (const id of payload.ids) {
+        const item = byId.get(id)
+        if (!item) return fail(`Preset "${id}" is not in the library. Refresh the preset list.`)
+        if (item.health.status !== 'ok') {
+          return fail(`Preset "${item.name}" has silent-check issues. Review and fix its content before loading.`)
+        }
+        total += item.content.length
+        if (total > MAX_TOTAL_CHARS) {
+          return fail(`Combined preset content exceeds ${MAX_TOTAL_CHARS} characters.`)
+        }
+        items.push({ name: item.name, content: item.content, presetId: item.id, revision: item.revision })
+      }
+    } catch (error) {
+      return fail(error instanceof Error ? error.message : String(error))
+    }
+  } else {
+    items = payload.items
+  }
+  for (const item of items) agent.inject(createPresetMessage(item))
+  const names = items.map((item) => item.name).join(', ')
+  return {
+    kind: 'success',
+    text: `Loaded ${items.length} AGENTS preset(s) into this conversation: ${names}`,
+  }
+}
+
+function workspaceOf(ctx, agent) {
+  try {
+    const workingDirectory = typeof ctx.get === 'function' ? ctx.get('workingDirectory') : null
+    if (!workingDirectory || typeof workingDirectory.get !== 'function' || !agent || !agent.session) return null
+    const value = workingDirectory.get(agent.session)
+    return typeof value === 'string' && value ? path.resolve(value) : null
+  } catch {
+    return null
+  }
+}
+
+function estimateLibrary(ctx, agent, presets) {
+  const estimates = {}
+  let context = null
+  try {
+    const meter = typeof ctx.get === 'function' ? ctx.get('tokenMeter') : null
+    if (!meter || typeof meter.estimateMessage !== 'function') return { estimates, context }
+    for (const item of presets) {
+      try {
+        const message = createPresetMessage({ name: item.name, content: item.content, presetId: item.id, revision: item.revision })
+        const tokens = meter.estimateMessage(message)
+        if (Number.isFinite(tokens) && tokens >= 0) estimates[item.id] = Math.round(tokens)
+      } catch {
+        /* leave this item unavailable */
+      }
+    }
+    if (typeof meter.contextPressure === 'function' && agent && agent.session) {
+      const pressure = meter.contextPressure(agent.session)
+      if (pressure && Number.isFinite(pressure.contextWindow) && pressure.contextWindow > 0) {
+        context = { contextWindow: Math.round(pressure.contextWindow) }
+        if (Number.isFinite(pressure.pressureTokens) && pressure.pressureTokens >= 0) {
+          context.pressureTokens = Math.round(pressure.pressureTokens)
+        }
+      }
+    }
+  } catch {
+    /* estimates are optional */
+  }
+  return { estimates, context }
+}
+
+async function libraryReply(ctx, agent, store, extra = {}) {
+  const presets = await store.list()
+  return { kind: 'success', text: REPLY_PREFIX + JSON.stringify({ ...extra, presets, ...estimateLibrary(ctx, agent, presets) }) }
+}
+
+async function addFiles(ctx, agent, store, workspace, files) {
+  const result = await store.addMany(files)
+  const added = []
+  const problems = [...result.problems]
+  if (!workspace) {
+    for (const item of result.added) added.push({ id: item.id, name: item.name })
+    return { added, problems, warnings: result.added.length > 0 ? ['backup-skipped'] : [] }
+  }
+  for (const item of result.added) {
+    try {
+      await ensureBackup(workspace, item)
+      added.push({ id: item.id, name: item.name })
+    } catch (error) {
+      try {
+        await store.remove(item.id)
+      } catch {
+        /* report the original backup failure */
+      }
+      problems.push({
+        file: item.sourceName,
+        code: 'backup-failed',
+        detail: error instanceof Error ? error.message : String(error),
+      })
+    }
+  }
+  return { added, problems, warnings: [] }
+}
+
+function launchFolder(directory) {
+  if (process.env.DSH_AGENTS_QUICKLOAD_NO_OPEN === '1') return Promise.resolve()
+  let command = 'xdg-open'
+  if (process.platform === 'win32') command = 'explorer.exe'
+  else if (process.platform === 'darwin') command = 'open'
+  return new Promise((resolve, reject) => {
+    let child
+    try {
+      child = spawn(command, [directory], { detached: true, stdio: 'ignore', windowsHide: false })
+    } catch (error) {
+      reject(error)
+      return
+    }
+    child.once('error', reject)
+    child.once('spawn', () => {
+      child.unref()
+      resolve()
+    })
+  })
+}
+
+async function libraryCommand(ctx, store, { agent, rawInput }) {
+  const text = typeof rawInput === 'string' ? rawInput.trim() : ''
+  let request
+  try {
+    request = JSON.parse(text)
+  } catch {
+    return fail('Library payload must be JSON.')
+  }
+  if (!request || typeof request !== 'object' || Array.isArray(request) || typeof request.action !== 'string') {
+    return fail('Library payload must be an object with an action.')
+  }
+
+  try {
+    const action = request.action
+    if (action === 'list') return await libraryReply(ctx, agent, store)
+
+    if (action === 'add') {
+      if (!Array.isArray(request.files) || request.files.length === 0) return fail('No files were provided.')
+      const workspace = workspaceOf(ctx, agent)
+      const added = await addFiles(ctx, agent, store, workspace, request.files)
+      return await libraryReply(ctx, agent, store, added)
+    }
+
+    if (action === 'import-legacy') {
+      if (!Array.isArray(request.items) || request.items.length === 0) return fail('No legacy presets were provided.')
+      const workspace = workspaceOf(ctx, agent)
+      const existing = await store.list()
+      const existingIds = new Set(existing.map((item) => item.id))
+      const incoming = []
+      for (const item of request.items) {
+        if (!item || typeof item.id !== 'string' || !item.id.trim()) {
+          incoming.push(item)
+          continue
+        }
+        if (existingIds.has(item.id)) continue
+        existingIds.add(item.id)
+        incoming.push(item)
+      }
+      const added =
+        incoming.length > 0
+          ? await addFiles(ctx, agent, store, workspace, incoming)
+          : { added: [], problems: [], warnings: [] }
+      return await libraryReply(ctx, agent, store, added)
+    }
+
+    if (action === 'update') {
+      if (typeof request.id !== 'string' || !request.id) return fail('Preset id is required.')
+      const workspace = workspaceOf(ctx, agent)
+      const updated = await store.update(request.id, request.content)
+      if (!workspace) {
+        return await libraryReply(ctx, agent, store, { preset: updated.item, warnings: ['backup-skipped'] })
+      }
+      try {
+        await ensureBackup(workspace, updated.item)
+      } catch (error) {
+        let rollbackOk = true
+        try {
+          await store.restore(updated.previous)
+        } catch {
+          rollbackOk = false
+        }
+        if (rollbackOk) {
+          // Best effort: the previous backup may already be intact even if this retry fails.
+          try {
+            await ensureBackup(workspace, updated.previous)
+          } catch {
+            /* the canonical library was restored; report the original backup failure */
+          }
+        }
+        const detail = error instanceof Error ? error.message : String(error)
+        return fail(
+          rollbackOk
+            ? `Could not write the workspace backup, so the update was rolled back: ${detail}`
+            : `Could not write the workspace backup and rollback also failed: ${detail}`,
+        )
+      }
+      return await libraryReply(ctx, agent, store, { preset: updated.item, warnings: [] })
+    }
+
+    if (action === 'rename') {
+      if (typeof request.id !== 'string' || !request.id) return fail('Preset id is required.')
+      if (typeof request.name !== 'string' || !request.name.trim()) return fail('Preset name cannot be empty.')
+      const renamed = await store.rename(request.id, request.name)
+      return await libraryReply(ctx, agent, store, { preset: renamed })
+    }
+
+    if (action === 'remove') {
+      if (typeof request.id !== 'string' || !request.id) return fail('Preset id is required.')
+      const removed = await store.remove(request.id)
+      return await libraryReply(ctx, agent, store, { removedId: removed.id })
+    }
+
+    if (action === 'open-folder') {
+      if (typeof request.id !== 'string' || !request.id) return fail('Preset id is required.')
+      const workspace = workspaceOf(ctx, agent)
+      if (!workspace) return fail('Workspace directory is unavailable.')
+      const item = await store.get(request.id)
+      if (!item) return fail('Preset not found. It may have been removed elsewhere.')
+      const location = await ensureBackup(workspace, item)
+      await launchFolder(location.dir)
+      return await libraryReply(ctx, agent, store, {
+        openedPath: location.dir,
+        relativePath: location.relativeDir,
+        backupFile: path.basename(location.file),
+      })
+    }
+
+    return fail(`Unknown library action: ${action}`)
+  } catch (error) {
+    return fail(error instanceof Error ? error.message : String(error))
+  }
+}
+
+function sendJson(res, status, payload, headers = {}) {
+  const body = JSON.stringify(payload)
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    ...headers,
+  })
+  res.end(body)
+}
+
+function readLibraryBody(req, maxBytes) {
+  return new Promise((resolve, reject) => {
+    const declared = Number(req.headers && req.headers['content-length'])
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      req.resume()
+      resolve({ status: 413, error: 'The preset library request is too large.' })
+      return
+    }
+    let size = 0
+    let settled = false
+    const chunks = []
+    const cleanup = () => {
+      req.off('data', onData)
+      req.off('end', onEnd)
+      req.off('error', onError)
+      req.off('aborted', onAborted)
+    }
+    const fail = (status, error) => {
+      if (settled) return
+      settled = true
+      cleanup()
+      req.resume()
+      resolve({ status, error })
+    }
+    const onData = (chunk) => {
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+      size += buffer.length
+      if (size > maxBytes) {
+        fail(413, 'The preset library request is too large.')
+        return
+      }
+      chunks.push(buffer)
+    }
+    const onEnd = () => {
+      if (settled) return
+      settled = true
+      cleanup()
+      if (size === 0) {
+        resolve({ status: 400, error: 'The request body is empty.' })
+        return
+      }
+      try {
+        const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8').replace(/^\uFEFF/, ''))
+        resolve({ value: parsed })
+      } catch {
+        resolve({ status: 400, error: 'The request body must be valid JSON.' })
+      }
+    }
+    const onError = (error) => {
+      if (settled) return
+      settled = true
+      cleanup()
+      reject(error)
+    }
+    const onAborted = () => {
+      if (settled) return
+      settled = true
+      cleanup()
+      reject(new Error('The request was aborted.'))
+    }
+    req.on('data', onData)
+    req.once('end', onEnd)
+    req.once('error', onError)
+    req.once('aborted', onAborted)
+  })
+}
+
+async function resolveLibraryAgent(ctx, sessionId) {
+  const controller = typeof ctx.get === 'function' ? ctx.get('sessionController') : null
+  if (!controller || typeof controller.resolveAgent !== 'function') {
+    return { status: 503, error: 'The host session service is unavailable.' }
+  }
+  const found = await controller.resolveAgent(sessionId)
+  if (found && found.agent) return { agent: found.agent }
+  const failure = found && found.error
+  const code = failure && typeof failure.code === 'string' ? failure.code : undefined
+  let status = 404
+  if (code === 'session/writer-held' || code === 'session/agent-busy') status = 409
+  else if (code === 'gateway/internal') status = 500
+  return {
+    status,
+    code,
+    error: failure && typeof failure.message === 'string' ? failure.message : 'The conversation is unavailable.',
+  }
+}
+
+/**
+ * JSON endpoint used by the Web panel. Library reads and edits do not enter the
+ * conversation event log; only loading/unloading presets uses a conversation command.
+ */
+export function createLibraryApiHandler(ctx, store, { maxBodyBytes = MAX_LIBRARY_BODY_BYTES } = {}) {
+  return async function libraryApiHandler(req, res) {
+    try {
+      if (req.method !== 'POST') {
+        sendJson(res, 405, { ok: false, error: 'Method not allowed.' }, { Allow: 'POST' })
+        return
+      }
+      const contentType = String((req.headers && req.headers['content-type']) || '').split(';', 1)[0].trim().toLowerCase()
+      if (contentType !== 'application/json') {
+        sendJson(res, 415, { ok: false, error: 'Content-Type must be application/json.' })
+        return
+      }
+      const body = await readLibraryBody(req, maxBodyBytes)
+      if (body.error) {
+        sendJson(res, body.status, { ok: false, error: body.error })
+        return
+      }
+      const request = body.value
+      if (!request || typeof request !== 'object' || Array.isArray(request)) {
+        sendJson(res, 400, { ok: false, error: 'The request body must be a JSON object.' })
+        return
+      }
+      if (typeof request.sessionId !== 'string' || !request.sessionId.trim()) {
+        sendJson(res, 400, { ok: false, error: 'A conversation id is required.' })
+        return
+      }
+      if (typeof request.action !== 'string') {
+        sendJson(res, 400, { ok: false, error: 'A library action is required.' })
+        return
+      }
+      const resolved = await resolveLibraryAgent(ctx, request.sessionId.trim())
+      if (!resolved.agent) {
+        sendJson(res, resolved.status, { ok: false, error: resolved.error, ...(resolved.code ? { code: resolved.code } : {}) })
+        return
+      }
+      const { sessionId: _sessionId, ...payload } = request
+      const result = await libraryCommand(ctx, store, { agent: resolved.agent, rawInput: JSON.stringify(payload) })
+      if (!result || result.kind !== 'success') {
+        sendJson(res, 400, { ok: false, error: result && typeof result.text === 'string' ? result.text : 'Preset library action failed.' })
+        return
+      }
+      if (typeof result.text !== 'string' || !result.text.startsWith(REPLY_PREFIX)) {
+        sendJson(res, 500, { ok: false, error: 'The preset library returned an invalid response.' })
+        return
+      }
+      let reply
+      try {
+        reply = JSON.parse(result.text.slice(REPLY_PREFIX.length))
+      } catch {
+        sendJson(res, 500, { ok: false, error: 'The preset library returned an invalid response.' })
+        return
+      }
+      sendJson(res, 200, { ok: true, ...reply })
+    } catch (error) {
+      try {
+        if (typeof ctx.logger?.warn === 'function') ctx.logger.warn(error)
+      } catch {
+        /* logging must not break the response */
+      }
+      if (!res.headersSent && !res.writableEnded) {
+        sendJson(res, 500, { ok: false, error: 'The preset library request failed.' })
+      } else if (!res.writableEnded) {
+        res.end()
+      }
+    }
+  }
+}
+
 export async function apply(ctx) {
+  const store = new PresetStore()
   await ctx.sessionProjections.register(agentsQuickloadProjection)
   ctx.effect(
     () =>
@@ -363,16 +875,7 @@ export async function apply(ctx) {
         name: 'agents-quickload',
         description: 'Load custom AGENTS Markdown presets into the current conversation.',
         recordInput: false,
-        handler: ({ agent, rawInput }) => {
-          const payload = normalizePayload(rawInput)
-          if (payload.error) return fail(payload.error)
-          for (const item of payload.items) agent.inject(createPresetMessage(item))
-          const names = payload.items.map((item) => item.name).join(', ')
-          return {
-            kind: 'success',
-            text: `Loaded ${payload.items.length} AGENTS preset(s) into this conversation: ${names}`,
-          }
-        },
+        handler: (invocation) => loadCommand(ctx, store, invocation),
       }),
     'agents-quickload: command',
   )
@@ -386,4 +889,44 @@ export async function apply(ctx) {
       }),
     'agents-quickload: unload command',
   )
+  ctx.effect(
+    () =>
+      ctx.commands.register({
+        name: 'agents-quickload-library',
+        description: 'Manage the local AGENTS preset library and its workspace backups.',
+        recordInput: false,
+        handler: (invocation) => libraryCommand(ctx, store, invocation),
+      }),
+    'agents-quickload: library command',
+  )
+  // Web routes are optional: CLI hosts do not provide webServer. Register the
+  // route in a child fiber once that service exists instead of making it a
+  // required dependency of this plugin.
+  const registerLibraryApi = (webCtx) => {
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: LIBRARY_API_PATH,
+          handler: createLibraryApiHandler(ctx, store),
+        }),
+      'agents-quickload: library API',
+    )
+  }
+  if (typeof ctx.inject === 'function') {
+    ctx.inject(['webServer'], registerLibraryApi)
+  } else {
+    const webServer = typeof ctx.get === 'function' ? ctx.get('webServer') : undefined
+    if (webServer && typeof webServer.register === 'function') {
+      ctx.effect(
+        () =>
+          webServer.register({
+            kind: 'exact',
+            path: LIBRARY_API_PATH,
+            handler: createLibraryApiHandler(ctx, store),
+          }),
+        'agents-quickload: library API',
+      )
+    }
+  }
 }
