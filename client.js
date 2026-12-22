@@ -17,7 +17,6 @@ window.__ModuleLoader__.load({
     const STRINGS = {
       en: {
         'section.label': 'AGENTS presets',
-        'hint.scope': 'Loads into this conversation only. Backups stay in this workspace.',
         'btn.add': 'Add md',
         'btn.load': 'Load',
         'btn.unload': 'Unload',
@@ -102,7 +101,6 @@ window.__ModuleLoader__.load({
       },
       zh: {
         'section.label': 'AGENTS 预设',
-        'hint.scope': '仅载入当前对话；同名备份保存在当前工作区',
         'btn.add': '添加 md',
         'btn.load': '载入',
         'btn.unload': '卸载所选',
@@ -188,11 +186,13 @@ window.__ModuleLoader__.load({
     }
 
     const CSS = `
+/* The host requires a section label to mount the slot and draws it as a small heading.
+   Keep that required label for the slot registry, but show only the card's own heading. */
+[data-session-panel-section="agents-quickload"] > div:first-child{display:none}
 .aq-root,.aq-root *{box-sizing:border-box}
 .aq-root{display:flex;flex-direction:column;gap:10px;width:100%;min-width:0;padding:12px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xs-13);text-align:left}
-.aq-head{display:flex;flex-direction:column;gap:3px;min-width:0}
+.aq-head{display:flex;align-items:center;min-width:0}
 .aq-title{display:flex;align-items:center;gap:6px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xs-strong-13)}
-.aq-hint{color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12)}
 .aq-toolbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .aq-btn,.aq-mini{display:inline-flex;align-items:center;justify-content:center;gap:4px;margin:0;border-radius:999px;font-family:inherit;white-space:nowrap;appearance:none;-webkit-appearance:none;cursor:pointer;transition:background-color .12s ease,border-color .12s ease,color .12s ease}
 .aq-btn{height:30px;padding:0 11px;border:1px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-button-elevated-fill);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-strong-12)}
@@ -813,7 +813,6 @@ window.__ModuleLoader__.load({
           'div',
           { key: 'head', className: 'aq-head' },
           h('span', { className: 'aq-title' }, t('section.label')),
-          h('span', { className: 'aq-hint' }, t('hint.scope')),
         ),
       )
       children.push(

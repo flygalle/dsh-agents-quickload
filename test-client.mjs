@@ -54,6 +54,12 @@ assert.match(dictionary.strings.zh['loaded.count'], /\{n\}/)
 assert.match(dictionary.strings.en['loaded.count'], /\{n\}/)
 assert.equal(dictionary.strings.zh['status.loaded'], undefined)
 assert.equal(dictionary.strings.zh['loaded.withNames'], undefined)
+assert.equal(dictionary.strings.zh['hint.scope'], undefined, 'the removed UI hint should not linger in the zh dictionary')
+assert.equal(dictionary.strings.en['hint.scope'], undefined, 'the removed UI hint should not linger in the en dictionary')
+assert.ok(
+  source.includes('[data-session-panel-section="agents-quickload"] > div:first-child{display:none}'),
+  'the host-generated duplicate section heading should be hidden',
+)
 assert.equal(registeredSlot.options.name, 'conversation.session.panel.section')
 assert.equal(registeredSlot.options.id, 'agents-quickload')
 assert.equal(registeredSlot.options.order, 50)
@@ -92,4 +98,8 @@ const find = (node, predicate) => {
 const loadedLine = find(panelTree, (node) => node.props.className === 'aq-loaded')
 assert.ok(loadedLine, 'panel should render its loaded-count line')
 assert.equal(loadedLine.props['data-loaded-count'], '2', 'panel must reflect the projection entries, not a missing prop')
+const heading = find(panelTree, (node) => node.props.className === 'aq-title')
+assert.ok(heading, 'the card should keep its own section heading')
+assert.deepEqual(heading.children, ['section.label'], 'the card heading should contain only the section label')
+assert.equal(find(panelTree, (node) => node.props.className === 'aq-hint'), null, 'the panel should not render the removed hint')
 console.log('client tests passed:', dictionary.ns, 'slot', registeredSlot.options.id)

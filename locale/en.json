@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "AGENTS quick-load",
-    "description": "Adds an “AGENTS presets” section to the right-side session panel. Pick Markdown files to save them as named presets, tick one or more presets, and click “Load selected” to add them to the current conversation only. Presets stay in this browser; other conversations and workspaces are not changed."
+    "description": "Manage reusable AGENTS presets in the right-side session panel. Add Markdown files to a persistent user library with workspace backups, run silent checks, edit content, rename presets, and estimate context use before loading them into the current conversation. Loads into the current conversation only; backups of same-named files stay in the workspace."
   }
 }
