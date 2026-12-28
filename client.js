@@ -23,7 +23,24 @@ window.__ModuleLoader__.load({
         'btn.close': 'Close',
         'btn.cancel': 'Cancel',
         'btn.confirmDelete': 'Remove preset',
+        'loading': 'Loading your preset library…',
         'empty': 'No presets yet. Add .md files to create reusable presets.',
+        'starters.title': 'Start with a sample template',
+        'starters.note': 'Add an editable preset in one click, then load it when you need it.',
+        'starter.code.name': 'Code review',
+        'starter.code.file': 'strict-code-review.md',
+        'starter.code.content': '- Read the relevant implementation, callers and tests before giving a verdict. Base findings on evidence, not guesses about unseen code.\n- Prioritize correctness, security, data loss, concurrency and compatibility risks. Order findings by severity.\n- For each finding, state the location, trigger, impact and a verifiable fix.\n- Say explicitly when there are no blocking issues. Separate confirmed defects from open questions.\n- Review only. Do not edit files, commit, or run destructive commands unless the user asks.',
+        'starter.research.name': 'Research writing',
+        'starter.research.file': 'research-writing.md',
+        'starter.research.content': '- Confirm the target journal or audience and the type of draft. If context is missing, list what you need before guessing.\n- Separate facts, assumptions, inferences and limitations. Never invent data, references, DOIs or statistical results.\n- Preserve numbers, units, statistical definitions and citations when editing. Mark unsupported claims as [待补充].\n- Improve the argument, reproducibility and reviewer risk before polishing prose.\n- Change only the requested section. Report what changed and what still needs confirmation.',
+        'starter.meeting.name': 'Meeting notes',
+        'starter.meeting.file': 'meeting-notes.md',
+        'starter.meeting.content': '- Record only what was actually discussed; do not invent views or commitments.\n- Organize the notes as: goal, decisions made, open questions, and action items (owner / deadline / dependency).\n- Write “待确认” for an unknown owner or deadline; never guess.\n- Separate decisions, suggestions and side discussions. Remove duplicates and keep key dates and numbers exact.',
+        'search.placeholder': 'Search name or content',
+        'search.label': 'Search presets',
+        'search.clear': 'Clear search',
+        'search.empty': 'No presets match this search.',
+        'search.count': 'Showing {shown} of {total} presets',
         'untitled': 'Untitled',
         'loaded.count': '{n} preset(s) loaded in this conversation',
         'row.select': 'Select preset',
@@ -110,7 +127,24 @@ window.__ModuleLoader__.load({
         'btn.close': '关闭',
         'btn.cancel': '取消',
         'btn.confirmDelete': '移除预设',
+        'loading': '正在载入预设库…',
         'empty': '还没有预设。添加 .md 文件，生成可复用的指令预设。',
+        'starters.title': '从示例模板开始',
+        'starters.note': '一键加入可编辑的预设，需要时再载入当前对话。',
+        'starter.code.name': '代码审查',
+        'starter.code.file': 'strict-code-review.md',
+        'starter.code.content': '- 先读相关实现、调用方和测试，再给结论；只基于证据，不猜测未看到的代码。\n- 优先报告正确性、安全、数据丢失、并发和兼容性风险，按严重程度排序。\n- 每条发现写清：位置、触发条件、影响、可验证的修复建议。\n- 没发现阻塞问题时明确说明；区分确定性问题与待确认风险。\n- 除非我要求修改，否则只审查：不改文件、不提交、不执行破坏性操作。',
+        'starter.research.name': '科研写作',
+        'starter.research.file': 'research-writing.md',
+        'starter.research.content': '- 先确认目标期刊或读者、稿件类型；信息不足时先列出缺失项，不擅自猜测。\n- 区分事实、假设、推断和局限；不编造数据、文献、DOI 或统计结果。\n- 改写时保留数值、单位、统计口径和引用；没有依据的内容标注 [待补充]。\n- 优先改善论证逻辑、可复现性和审稿风险，再润色语言。\n- 只改我指定的部分，并说明改动要点与仍需确认的问题。',
+        'starter.meeting.name': '会议纪要',
+        'starter.meeting.file': 'meeting-notes.md',
+        'starter.meeting.content': '- 只记录讨论中实际出现的信息，不补写缺席者的观点，也不猜测承诺。\n- 按以下结构整理：目标、已达成决定、待定问题、行动项（负责人 / 截止时间 / 依赖）。\n- 未明确的负责人或截止时间写“待确认”，不要猜测。\n- 区分决定、建议与闲聊；按主题去重，保留关键日期和数字。',
+        'search.placeholder': '搜索名称或内容',
+        'search.label': '搜索预设',
+        'search.clear': '清空搜索',
+        'search.empty': '没有匹配的预设。',
+        'search.count': '显示 {shown} / {total} 个预设',
         'untitled': '未命名',
         'loaded.count': '当前对话已载入 {n} 个预设',
         'row.select': '选择预设',
@@ -215,6 +249,16 @@ window.__ModuleLoader__.load({
 .aq-add svg,.aq-more svg{flex:none;display:block}
 .aq-loaded{color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12);overflow-wrap:anywhere}
 .aq-empty{padding:14px 10px;border:1px dashed var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12);text-align:center;overflow-wrap:anywhere}
+.aq-starters{display:flex;flex-direction:column;gap:7px;padding:10px;border:1px dashed var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-base)}
+.aq-starters-note{color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12);line-height:18px;overflow-wrap:anywhere}
+.aq-starter-chips{display:flex;flex-wrap:wrap;gap:6px}
+.aq-starter-chips .aq-mini{flex:1 1 auto}
+.aq-search{display:flex;align-items:center;gap:6px;min-width:0}
+.aq-search-input{flex:1;min-width:0;height:30px;padding:0 9px;border:1px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);outline:none}
+.aq-search-input::placeholder{color:var(--dsw-alias-label-tertiary)}
+.aq-search-input:focus{border-color:var(--dsw-alias-border-l4)}
+.aq-search-count{padding:0 2px;color:var(--dsw-alias-label-tertiary);font:var(--dsw-font-xxs-12);line-height:16px;white-space:nowrap}
+.aq-no-results{padding:12px 8px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12);text-align:center;overflow-wrap:anywhere}
 .aq-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;max-height:320px;overflow-y:auto;overscroll-behavior:contain}
 .aq-entry{display:flex;flex-direction:column;min-width:0}
 .aq-row{display:flex;align-items:center;gap:6px;min-height:36px;min-width:0;padding:4px 4px 4px 6px;border-radius:var(--dsw-radius-sm)}
@@ -248,7 +292,7 @@ window.__ModuleLoader__.load({
 .aq-dialog-body{color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12);line-height:20px;overflow-wrap:anywhere}
 .aq-dialog-file{color:var(--dsw-alias-label-tertiary);font:var(--dsw-font-xxs-12);overflow-wrap:anywhere;word-break:break-word}
 .aq-dialog-actions{display:flex;justify-content:flex-end;gap:6px}
-.aq-btn:focus-visible,.aq-mini:focus-visible,.aq-more:focus-visible,.aq-menu-item:focus-visible,.aq-rename:focus-visible,.aq-check:focus-visible{outline:2px solid var(--dsw-focus-ring-color,var(--dsw-alias-button-info-fill));outline-offset:2px}
+.aq-btn:focus-visible,.aq-mini:focus-visible,.aq-more:focus-visible,.aq-menu-item:focus-visible,.aq-rename:focus-visible,.aq-check:focus-visible,.aq-search-input:focus-visible{outline:2px solid var(--dsw-focus-ring-color,var(--dsw-alias-button-info-fill));outline-offset:2px}
 `
 
     function readLegacyLibrary() {
@@ -401,6 +445,7 @@ window.__ModuleLoader__.load({
       const [draftName, setDraftName] = React.useState('')
       const [confirmDeleteId, setConfirmDeleteId] = React.useState(null)
       const [readerDialog, setReaderDialog] = React.useState(null)
+      const [query, setQuery] = React.useState('')
       const renameInputRef = React.useRef(null)
       const renameCancelRef = React.useRef(false)
       const renamePendingRef = React.useRef(false)
@@ -581,36 +626,7 @@ window.__ModuleLoader__.load({
         return result
       }
 
-      async function handleFiles(fileList) {
-        if (busy) return
-        const files = Array.from(fileList || [])
-        if (files.length === 0) return
-        if (!sessionId) {
-          setStatus({ kind: 'error', text: t('status.noSession') })
-          return
-        }
-        const localProblems = []
-        const outbound = []
-        for (const file of files) {
-          const fileName = typeof file.name === 'string' && file.name ? file.name : 'Untitled.md'
-          let content
-          try {
-            content = await readFileText(file)
-          } catch {
-            localProblems.push({ file: fileName, code: 'read-failed' })
-            continue
-          }
-          if (!content.trim()) {
-            localProblems.push({ file: fileName, code: 'empty' })
-            continue
-          }
-          if (content.length > MAX_PRESET_CHARS) {
-            localProblems.push({ file: fileName, code: 'too-large' })
-            continue
-          }
-          const stem = fileName.replace(/\.[^./\\]+$/, '').trim() || t('untitled')
-          outbound.push({ fileName, name: stem.slice(0, MAX_NAME), content })
-        }
+      async function persistPresets(outbound, localProblems) {
         if (outbound.length === 0) {
           setStatus({ kind: 'error', text: localProblems.map(problemText).join(' · ') })
           return
@@ -641,6 +657,55 @@ window.__ModuleLoader__.load({
         } finally {
           setBusy(false)
         }
+      }
+
+      async function handleFiles(fileList) {
+        if (busy) return
+        const files = Array.from(fileList || [])
+        if (files.length === 0) return
+        if (!sessionId) {
+          setStatus({ kind: 'error', text: t('status.noSession') })
+          return
+        }
+        const localProblems = []
+        const outbound = []
+        for (const file of files) {
+          const fileName = typeof file.name === 'string' && file.name ? file.name : 'Untitled.md'
+          let content
+          try {
+            content = await readFileText(file)
+          } catch {
+            localProblems.push({ file: fileName, code: 'read-failed' })
+            continue
+          }
+          if (!content.trim()) {
+            localProblems.push({ file: fileName, code: 'empty' })
+            continue
+          }
+          if (content.length > MAX_PRESET_CHARS) {
+            localProblems.push({ file: fileName, code: 'too-large' })
+            continue
+          }
+          const stem = fileName.replace(/\.[^./\\]+$/, '').trim() || t('untitled')
+          outbound.push({ fileName, name: stem.slice(0, MAX_NAME), content })
+        }
+        await persistPresets(outbound, localProblems)
+      }
+
+      async function handleStarter(kind) {
+        if (busy || !hydrated) return
+        if (!sessionId) {
+          setStatus({ kind: 'error', text: t('status.noSession') })
+          return
+        }
+        if (items.length >= MAX_PRESETS) {
+          setStatus({ kind: 'error', text: t('status.tooMany') })
+          return
+        }
+        const name = t('starter.' + kind + '.name')
+        const fileName = t('starter.' + kind + '.file')
+        const content = t('starter.' + kind + '.content')
+        await persistPresets([{ fileName, name, content }], [])
       }
 
       async function handleLoad() {
@@ -830,6 +895,14 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const normalizedQuery = String(query || '').trim().toLocaleLowerCase()
+      const visibleItems = normalizedQuery
+        ? items.filter((item) =>
+            [item.name, item.sourceName, item.content].some(
+              (value) => typeof value === 'string' && value.toLocaleLowerCase().includes(normalizedQuery),
+            ),
+          )
+        : items
       const children = []
 
       children.push(
@@ -879,11 +952,76 @@ window.__ModuleLoader__.load({
         ),
       )
 
-      if (!hydrated || items.length === 0) {
-        children.push(h('div', { key: 'empty', className: 'aq-empty' }, t('empty')))
+      if (!hydrated) {
+        children.push(h('div', { key: 'empty', className: 'aq-empty' }, t('loading')))
+      } else if (items.length === 0) {
+        children.push(
+          h(
+            'div',
+            { key: 'starters', className: 'aq-starters', 'data-aq-starters': 'true' },
+            h('div', { key: 'title', className: 'aq-title' }, t('starters.title')),
+            h('div', { key: 'note', className: 'aq-starters-note' }, t('starters.note')),
+            h(
+              'div',
+              { key: 'chips', className: 'aq-starter-chips' },
+              ['code', 'research', 'meeting'].map((kind) =>
+                h(
+                  'button',
+                  {
+                    key: kind,
+                    type: 'button',
+                    className: 'aq-mini aq-starter',
+                    'data-aq-starter': kind,
+                    disabled: busy || !sessionId,
+                    onClick: () => handleStarter(kind),
+                  },
+                  t('starter.' + kind + '.name'),
+                ),
+              ),
+            ),
+          ),
+        )
       } else {
+        if (items.length > 3) {
+          children.push(
+            h(
+              'div',
+              { key: 'search', className: 'aq-search' },
+              h('input', {
+                type: 'text',
+                inputMode: 'search',
+                autoComplete: 'off',
+                className: 'aq-search-input',
+                value: query,
+                placeholder: t('search.placeholder'),
+                'aria-label': t('search.label'),
+                'data-aq-search': 'true',
+                spellCheck: false,
+                onChange: (event) => setQuery(event.target.value),
+              }),
+              normalizedQuery
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'aq-mini aq-search-clear',
+                      'aria-label': t('search.clear'),
+                      title: t('search.clear'),
+                      onClick: () => setQuery(''),
+                    },
+                    '×',
+                  )
+                : null,
+            ),
+          )
+          if (normalizedQuery && visibleItems.length !== items.length) {
+            children.push(
+              h('div', { key: 'search-count', className: 'aq-search-count', 'aria-live': 'polite' }, t('search.count').replace('{shown}', String(visibleItems.length)).replace('{total}', String(items.length))),
+            )
+          }
+        }
         const rows = []
-        for (const item of items) {
+        for (const item of visibleItems) {
           const health = item.health && item.health.status === 'ok' ? 'ok' : 'issue'
           const isEnabled = loadedIds.has(item.id) || loadedLegacyNames.has(item.name)
           const dotState = health === 'issue' ? 'issue' : isEnabled ? 'enabled' : 'disabled'
@@ -1076,7 +1214,11 @@ window.__ModuleLoader__.load({
             ),
           )
         }
-        children.push(h('ul', { key: 'list', className: 'aq-list', 'aria-label': t('section.label') }, rows))
+        if (visibleItems.length === 0) {
+          children.push(h('div', { key: 'no-results', className: 'aq-no-results', role: 'status' }, t('search.empty')))
+        } else {
+          children.push(h('ul', { key: 'list', className: 'aq-list', 'aria-label': t('section.label') }, rows))
+        }
       }
 
       if (status) {

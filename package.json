@@ -1,7 +1,7 @@
 {
   "name": "dsh-agents-quickload",
-  "version": "0.2.3",
-  "description": "AGENTS preset library for DSH: persistent Markdown presets, workspace backups, silent checks, context estimates, and one-click loading into the current conversation.",
+  "version": "0.3.0",
+  "description": "Reusable AGENTS instructions for DeepSeek Harness: start from a template, search your local Markdown preset library, and load the right guidance into one conversation with one click.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -18,7 +18,7 @@
     "test": "node test-store.mjs && node test-host-v2.mjs && node test-http-v2.mjs && node test-client.mjs"
   },
   "engines": {
-    "dsh": ">=0.3.0-rc.4"
+    "dsh": "^0.4.0-rc.1"
   },
   "exports": {
     ".": "./index.js",
@@ -39,6 +39,8 @@
     "locale/*.json",
     "icon.svg",
     "README.md",
+    "CHANGELOG.md",
+    "docs/assets/*",
     "LICENSE"
   ],
   "dsh": {
@@ -58,11 +60,15 @@
   "keywords": [
     "dsh",
     "deepseek-harness",
+    "deepseek-harness-plugin",
     "plugin",
     "agents",
     "agents-md",
     "markdown",
     "prompt",
+    "prompt-library",
+    "prompt-manager",
+    "context-engineering",
     "session-panel"
   ]
 }

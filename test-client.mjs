@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
+import { evaluateMarkdown } from './store.js'
 
 const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))
 const source = fs.readFileSync(path.join(here, 'client.js'), 'utf8')
@@ -71,6 +72,17 @@ for (const removedKey of ['btn.save', 'editor.title', 'editor.backup', 'editor.r
 for (const readerKey of ['status.openingReader', 'status.readerOpened', 'status.readerSynced', 'status.readerSyncedIssues', 'status.syncEmpty', 'status.syncTooLarge', 'status.syncPresetMissing', 'reader.noReaderTitle', 'reader.noReaderMessage']) {
   assert.ok(dictionary.strings.zh[readerKey], `zh reader copy should exist: ${readerKey}`)
   assert.ok(dictionary.strings.en[readerKey], `en reader copy should exist: ${readerKey}`)
+}
+for (const locale of ['zh', 'en']) {
+  assert.ok(dictionary.strings[locale]['starters.title'], `starter heading should exist in ${locale}`)
+  for (const kind of ['code', 'research', 'meeting']) {
+    const name = dictionary.strings[locale][`starter.${kind}.name`]
+    const file = dictionary.strings[locale][`starter.${kind}.file`]
+    const content = dictionary.strings[locale][`starter.${kind}.content`]
+    assert.ok(name && file.endsWith('.md') && content.length > 80, `starter should be complete in ${locale}: ${kind}`)
+    assert.equal(evaluateMarkdown(content).status, 'ok', `starter should pass the silent check in ${locale}: ${kind}`)
+  }
+  assert.ok(dictionary.strings[locale]['search.placeholder'])
 }
 assert.ok(!source.includes('aq-editor'), 'the old inline editor styles and markup should be removed')
 assert.ok(!source.includes('aq-textarea'), 'the old inline textarea class should be removed')
@@ -201,4 +213,68 @@ const dialogBackdrop = find(dialogTree, (node) => node.props.className === 'aq-d
 assert.equal(typeof dialogBackdrop.props.onKeyDown, 'function', 'Escape handling should be attached to the dialog backdrop')
 assert.equal(typeof dialogBackdrop.props.onClick, 'function', 'clicking the backdrop should dismiss the dialog')
 assert.equal(find(dialogTree, (node) => node.type === 'textarea'), null)
+
+// Search is available for larger libraries and filters by name or source file.
+stateOverrides[12] = 'broken'
+const searchTree = renderPanel()
+const searchInput = find(searchTree, (node) => node.props['data-aq-search'] === 'true')
+assert.ok(searchInput, 'libraries with more than three presets should expose search')
+assert.equal(searchInput.props.value, 'broken')
+const searchRows = []
+const collectSearch = (node) => {
+  if (node == null || typeof node !== 'object') return
+  if (Array.isArray(node)) { node.forEach(collectSearch); return }
+  if (node.props.className === 'aq-entry') searchRows.push(node)
+  for (const child of node.children || []) collectSearch(child)
+}
+collectSearch(searchTree)
+assert.equal(searchRows.length, 2, 'search should keep matching names and source filenames')
+stateOverrides[12] = 'no-such-preset-anywhere'
+const noResultsTree = renderPanel()
+assert.ok(find(noResultsTree, (node) => node.props.className === 'aq-no-results'), 'an empty search should have an explicit message')
+assert.equal(find(noResultsTree, (node) => node.props.className === 'aq-entry'), null)
+
+// An empty library offers three localized, one-click sample templates.
+loadedProjection = []
+stateOverrides = []
+stateOverrides[0] = []
+stateOverrides[3] = true
+stateOverrides[4] = {}
+const starterTree = renderPanel()
+const starters = find(starterTree, (node) => node.props.className === 'aq-starters')
+assert.ok(starters, 'an empty hydrated library should show starter templates')
+const starterKinds = []
+const collectStarters = (node) => {
+  if (node == null || typeof node !== 'object') return
+  if (Array.isArray(node)) { node.forEach(collectStarters); return }
+  if (node.props['data-aq-starter']) starterKinds.push(node.props['data-aq-starter'])
+  for (const child of node.children || []) collectStarters(child)
+}
+collectStarters(starters)
+assert.deepEqual(starterKinds, ['code', 'research', 'meeting'])
+const firstStarter = find(starters, (node) => node.props['data-aq-starter'] === 'code')
+assert.equal(typeof firstStarter.props.onClick, 'function')
+let starterRequest
+const oldFetch = globalThis.fetch
+globalThis.fetch = async (urlPath, init) => {
+  starterRequest = { urlPath, body: JSON.parse(init.body) }
+  return {
+    ok: true,
+    status: 200,
+    async json() {
+      return { ok: true, presets: [], estimates: {}, context: null, added: [{ id: 'starter-id' }] }
+    },
+  }
+}
+try {
+  await firstStarter.props.onClick()
+  assert.equal(starterRequest.urlPath, '/agents-quickload/api')
+  assert.equal(starterRequest.body.action, 'add')
+  assert.equal(starterRequest.body.files.length, 1)
+  assert.equal(starterRequest.body.files[0].name, 'starter.code.name')
+  assert.equal(starterRequest.body.files[0].fileName, 'starter.code.file')
+  assert.equal(starterRequest.body.files[0].content, 'starter.code.content')
+} finally {
+  globalThis.fetch = oldFetch
+}
 console.log('client tests passed:', dictionary.ns, 'slot', registeredSlot.options.id)
